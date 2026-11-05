@@ -1,0 +1,33 @@
+# Built ARM programs and kernel output
+*.o
+*.ko
+*.mod
+*.mod.c
+*.order
+*.cmd
+Module.symvers
+modules.order
+.tmp_versions/
+*.out
+
+# Local copies and packaging
+*.zip
+*.tar
+*.tar.gz
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Known test executable names
+halloween
+shooting
+keyboard_test
+keyboard_movement
+player_graphics
+player_movement
+cobblestone_background
+zombie_graphics
+zombie_movement
+zombie_combat
+zombie_survival
