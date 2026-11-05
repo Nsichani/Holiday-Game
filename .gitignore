@@ -1,0 +1,23 @@
+# Compiled outputs
+*.o
+*.a
+*.so
+*.out
+*.exe
+*.elf
+*.bin
+*.hex
+*.map
+
+# Editor/OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*~
+*.swp
+
+# Temporary/debug files
+*.log
+*.tmp
+*.bak
