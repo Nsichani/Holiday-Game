@@ -22,7 +22,32 @@ A 320×240 full-canvas fill needs 4,800 16-pixel span cycles, or 0.096 ms at nom
 
 Compile the unchanged userspace C sources and `experiments/batch/game_frames.c` with board GCC `-O2 -std=gnu99`. The harness calls the actual game's draw routine for deterministic scenes with four themes and 0, 8, 16 or 24 enemies. It verifies logical framebuffer pixels outside the timed region before the FPGA samples. The CPU baseline uses byte-packed RGB332 with row memset, a precomputed RGB conversion table, scale-three expansion, and row copies when presenting. The FPGA time includes host command construction, upload, IRQ delivery and page-flip scheduling. Both paths use the same absolute scene input. `logical` times uncapped rendering without scanout, and `display` measures the production presentation paths and may include waiting behind a pending page flip. The `ready` target measures one display-ready frame after the prior flip, records the prior flip wait separately and uses the same optimized CPU presentation path. Completion itself always uses an IRQ. A display-rate claim still needs independent frame/cadence evidence. After candidate validation, run `experiments/batch/run_board_frames.sh BOARD_STAGE NEW_OUTPUT_DIR` from the VM to capture sequential CSVs and the physical interrupt counters.
 
-Archived CPU/FPGA values remain in the original validation checkpoint. This candidate requires new data. Record actual interrupt increments and exact output matches before reporting speedup.
+### Optimized FPGA and CPU results
+
+[Matched per-scene CSV](matched-cpu-fpga-model.csv) pairs the physical CPU timings with the FPGA fabric model for fixture frames 5–11, the overlap between the timed CPU samples and the modeled scenes. The table covers all 16 theme and enemy-count groups with seven matched scenes per group. Values are median milliseconds per frame. DDR8, DDR16, and DDR32 assume 8, 16, and 32 cycles per DDR word at 50 MHz.
+
+| Theme | Enemies | CPU logical | CPU display-ready | FPGA DDR8 | FPGA DDR16 | FPGA DDR32 |
+|---|---:|---:|---:|---:|---:|---:|
+| christmas | 0 | 0.094 | 2.830 | 0.283 | 0.427 | 0.715 |
+| christmas | 8 | 0.133 | 2.868 | 0.342 | 0.520 | 0.878 |
+| christmas | 16 | 0.168 | 2.902 | 0.402 | 0.615 | 1.041 |
+| christmas | 24 | 0.202 | 2.936 | 0.461 | 0.709 | 1.204 |
+| dr-wu | 0 | 0.102 | 2.841 | 0.283 | 0.387 | 0.597 |
+| dr-wu | 8 | 0.135 | 2.874 | 0.336 | 0.472 | 0.742 |
+| dr-wu | 16 | 0.167 | 2.907 | 0.390 | 0.556 | 0.888 |
+| dr-wu | 24 | 0.197 | 2.939 | 0.443 | 0.640 | 1.034 |
+| halloween | 0 | 0.312 | 3.053 | 0.505 | 0.754 | 1.251 |
+| halloween | 8 | 0.382 | 3.127 | 0.650 | 0.998 | 1.695 |
+| halloween | 16 | 0.449 | 3.188 | 0.793 | 1.242 | 2.138 |
+| halloween | 24 | 0.515 | 3.250 | 0.937 | 1.485 | 2.582 |
+| space | 0 | 0.121 | 2.856 | 0.283 | 0.400 | 0.636 |
+| space | 8 | 0.150 | 2.887 | 0.332 | 0.477 | 0.769 |
+| space | 16 | 0.176 | 2.917 | 0.381 | 0.555 | 0.903 |
+| space | 24 | 0.203 | 2.938 | 0.431 | 0.633 | 1.037 |
+
+Across all 112 matched scenes, the CPU medians were 0.174 ms for logical rendering and 2.913 ms including scaled framebuffer output. The FPGA fabric medians were 0.396, 0.586, and 0.968 ms across the three DDR assumptions. The fabric model includes command fetch and rasterization. Host command construction, upload, interrupt delivery, page-flip latency, and HDMI cadence require board measurements.
+
+[Full CPU preflight data](preflight/) contains 960 samples per target. The [full FPGA scene model](model_game_only.csv) contains 192 scenes, including frames 0–4 that have no timed CPU sample. The separate archived RTL replay matched all 76,800 pixels in 45,824 simulated cycles (0.916 ms at 50 MHz) for Halloween with eight enemies, fixture frame 0.
 
 The kernel source revision `b84195c056ee943efa9eff2767b09dd266a451d1` is the Linux source listed by the original [Intel DE10-Nano release](https://github.com/intel/meta-de10-nano). The course Hot Swap tutorial and final manual were not available in the VM or public search results.
 
@@ -38,7 +63,7 @@ iverilog -g2012 -s tb_gfx_batch -o /tmp/gfx-batch-tb \
 vvp /tmp/gfx-batch-tb
 ```
 
-The ARM userspace game, scanout tool, and benchmark compiled with board GCC. The CPU logical benchmark reached all 960 timed samples in a smoke run on the stock boot. The cross-compiled kernel module had matching ARMv7 vermagic and loaded and unloaded on the board without the candidate overlay. This verifies module compatibility only. The full Quartus build, candidate programming, physical IRQ delivery, and comparable FPGA results are pending.
+The ARM userspace game, scanout tool, and benchmark compiled with board GCC. The CPU logical benchmark reached all 960 timed samples in a smoke run on the stock boot. The cross-compiled kernel module had matching ARMv7 vermagic and loaded and unloaded on the board without the candidate overlay. This verifies module compatibility only. The [full Quartus build](quartus/) completed, with worst setup slack of +1.573 ns, worst hold slack of +0.076 ns, and a reset recovery violation of −6.050 ns. The optimized candidate has yet to run on the board. Physical IRQ delivery and display-ready FPGA timing remain unmeasured.
 
 ## Temporary deployment plan
 
