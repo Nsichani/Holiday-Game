@@ -10,9 +10,11 @@ if [[ ! $staging =~ ^/home/root/eneb454-render\.[a-zA-Z0-9]+$ ]]; then
     exit 1
 fi
 
-tar -C "$project/src" -cf - holiday_fb.c fpga_rect.h rect_benchmark.c |
+tar -C "$project" -cf - src/holiday_fb.c src/fpga_rect.h src/rect_benchmark.c \
+    hardware/tools/start_scanout.c |
     ssh -o BatchMode=yes "$board" "cd '$staging' &&
         tar -xf - &&
-        gcc -O2 -std=gnu99 holiday_fb.c -o holiday_fb -lrt &&
-        gcc -O2 -std=gnu99 rect_benchmark.c -o rect_benchmark -lrt"
+        gcc -O2 -std=gnu99 src/holiday_fb.c -o holiday_fb -lrt &&
+        gcc -O2 -std=gnu99 src/rect_benchmark.c -o rect_benchmark -lrt &&
+        gcc -O2 -std=gnu99 hardware/tools/start_scanout.c -o start_scanout -lrt"
 printf '%s\n' "$staging"

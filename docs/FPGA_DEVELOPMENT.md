@@ -40,3 +40,32 @@ CPU rendering remains the default. On a validated accelerator boot, `ENEB454_REN
 Build with `gcc -O2 -std=gnu99 src/rect_benchmark.c -o rect_benchmark -lrt`. Run `./rect_benchmark probe` after validating the candidate and framebuffer mapping. Run `./rect_benchmark cpu` and `./rect_benchmark fpga` with the display region idle. Both modes fill the same physical framebuffer region with the same 256 rectangles per sample. FPGA timing includes register writes, polling and counter reads. Framebuffer readback against a software reference occurs outside the timed interval. This isolates rectangle throughput from the original gameplay CSV, which includes logical rendering and scaling. Hardware verification and matched measurements remain pending.
 
 The SSH staging helper `hardware/tools/stage_userspace.sh` builds both binaries in a new board home directory on each run and prints the directory. It leaves the original demonstration files in `/home/root/final` intact. Host compilation and argument checks passed for the new userspace binaries. Their ARM deployment is waiting for the board connection.
+
+## Temporary hardware test
+
+- After the approved power cycle, the UART logger interrupted U-Boot and captured the original boot sequence. The original FPGA filename and persistent environment were left intact.
+- U-Boot loaded 2184512 bytes of `accelerator-test.rbf` to 0x01000000 and computed CRC32 `bb6d8c72`. With the bridges disabled, `fpga load 0 0x01000000 0x215540` returned 0. After bridge enable, a 32-bit read at 0xff232000 returned `47584631`.
+- A bounded 4×2 FPGA write into the confirmed framebuffer produced all eight `0055aa33` words at 0x3f000000 and 0x3f001000, with status 4, 11 accelerator cycles and eight accepted pixels. U-Boot data caching was disabled for this readback.
+- The stock HDMI application failed with `HDMI ERROR: reading I2C` at the ADV7513 chip-ID read. It therefore skipped the normal Linux framebuffer device-tree setup. The temporary boot set 1024×768 and 4096 bytes per row, ran the existing `hdmi_fdt_mod`, loaded the stock kernel, and booted it with the original framebuffer reservation and module blacklists for FFT and sysid. Linux registered simplefb and reached multi-user mode.
+- UART capture is in the VM's `results/uart-uboot.log`. The guest still needs the USB gadget reattached for SSH. The legacy HDMI frame reader is separate from Linux simplefb and needs initialization at 0xff231000 before a visual test.
+
+The verified temporary load and Linux boot can be repeated at the U-Boot prompt with serial capture running. Wait for the prompt after each command and compare the candidate CRC before proceeding.
+
+```text
+fatload mmc 0:1 0x01000000 accelerator-test.rbf
+crc32 0x01000000 ${filesize}
+bridge disable
+fpga load 0 0x01000000 0x215540
+echo $?
+bridge enable
+md.l 0xff232000 1
+setenv HDMI_h_active_pix 1024
+setenv HDMI_v_active_lin 768
+setenv HDMI_stride 4096
+run hdmi_fdt_mod
+fatload mmc 0:1 0x01000000 zImage
+setenv bootargs 'root=/dev/mmcblk0p2 rootwait mem=0x3F000000 memmap=16M$0x3F000000 console=ttyS0,115200 modprobe.blacklist=fft_driver,altera_sysid'
+bootz 0x01000000 - 0x100
+```
+
+The staged `start_scanout` tool programs bank 0 of the reference Video Frame Reader for that framebuffer and starts the legacy HDMI pipeline. The tool was derived from the local generated register wiring. Monitor output remains to be checked.
