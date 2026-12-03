@@ -1,0 +1,96 @@
+--- a/DE10_NANO_SOC_FB.qsf
++++ b/DE10_NANO_SOC_FB.qsf
+@@ -483,4 +483,5 @@
+ set_global_assignment -name VERILOG_FILE ip/edge_detect/altera_edge_detector.v
+ set_global_assignment -name QIP_FILE ip/vga_pll/vga_pll.qip
+ set_global_assignment -name QIP_FILE soc_system/synthesis/soc_system.qip
+-set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top+set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top
++set_global_assignment -name VERILOG_FILE ip/gfx_rect_accel/gfx_rect_accel.v
+--- a/soc_system/synthesis/soc_system.v
++++ b/soc_system/synthesis/soc_system.v
+@@ -634,23 +634,49 @@
+ 		.f2h_irq_p1               (hps_0_f2h_irq1_irq)                                     //            f2h_irq1.irq
+ 	);
+ 
+-	soc_system_f2sdram_only_master #(
+-		.USE_PLI     (0),
+-		.PLI_PORT    (50000),
+-		.FIFO_DEPTHS (2)
+-	) hps_only_master (
+-		.clk_clk              (clk_clk),                              //          clk.clk
+-		.clk_reset_reset      (~reset_reset_n),                       //    clk_reset.reset
+-		.master_address       (hps_only_master_master_address),       //       master.address
+-		.master_readdata      (hps_only_master_master_readdata),      //             .readdata
+-		.master_read          (hps_only_master_master_read),          //             .read
+-		.master_write         (hps_only_master_master_write),         //             .write
+-		.master_writedata     (hps_only_master_master_writedata),     //             .writedata
+-		.master_waitrequest   (hps_only_master_master_waitrequest),   //             .waitrequest
+-		.master_readdatavalid (hps_only_master_master_readdatavalid), //             .readdatavalid
+-		.master_byteenable    (hps_only_master_master_byteenable),    //             .byteenable
+-		.master_reset_reset   ()                                      // master_reset.reset
+-	);
++	// ENEB454_ACCEL_PATCH: repurpose HPS-only debug master, keeping video arbitration.
++    assign hps_only_master_master_read = 1'b0;
++    wire gfx_select = (mm_bridge_0_m0_address[17:6] == (18'h32000 >> 6));
++    wire gfx_read = gfx_select && mm_bridge_0_m0_read && !gfx_wait;
++    wire gfx_write = gfx_select && mm_bridge_0_m0_write && !gfx_wait && (&mm_bridge_0_m0_byteenable);
++    wire [31:0] gfx_read_data, legacy_read_data;
++    wire legacy_wait, legacy_valid;
++    reg gfx_valid;
++    reg [31:0] gfx_response;
++    reg [7:0] legacy_pending;
++    wire legacy_read = !gfx_select && !gfx_valid && mm_bridge_0_m0_read;
++    wire legacy_write = !gfx_select && !gfx_valid && mm_bridge_0_m0_write;
++    wire gfx_wait = (legacy_pending != 0) || gfx_valid;
++    assign mm_bridge_0_m0_waitrequest = gfx_select ? gfx_wait : (gfx_valid || legacy_wait);
++    assign mm_bridge_0_m0_readdata = gfx_valid ? gfx_response : legacy_read_data;
++    assign mm_bridge_0_m0_readdatavalid = gfx_valid || legacy_valid;
++    always @(posedge clk_clk) begin
++        if (rst_controller_reset_out_reset) begin
++            gfx_valid <= 0;
++            gfx_response <= 0;
++            legacy_pending <= 0;
++        end else begin
++            gfx_valid <= gfx_read;
++            if (gfx_read) gfx_response <= gfx_read_data;
++            case ({legacy_read && !legacy_wait, legacy_valid})
++                2'b10: legacy_pending <= legacy_pending + 1'b1;
++                2'b01: legacy_pending <= legacy_pending - 1'b1;
++                default: legacy_pending <= legacy_pending;
++            endcase
++        end
++    end
++    gfx_rect_accel gfx_rect_0 (
++        .clk(clk_clk), .reset_n(~rst_controller_reset_out_reset),
++        .avs_address(mm_bridge_0_m0_address[5:2]),
++        .avs_read(gfx_read), .avs_readdata(gfx_read_data),
++        .avs_write(gfx_write), .avs_writedata(mm_bridge_0_m0_writedata),
++        .avm_address(hps_only_master_master_address),
++        .avm_write(hps_only_master_master_write),
++        .avm_writedata(hps_only_master_master_writedata),
++        .avm_byteenable(hps_only_master_master_byteenable),
++        .avm_waitrequest(hps_only_master_master_waitrequest)
++    );
++
+ 
+ 	soc_system_jtag_uart jtag_uart (
+ 		.clk            (clk_clk),                                                   //               clk.clk
+@@ -843,13 +869,13 @@
+ 		.fpga_only_master_master_write                                  (fpga_only_master_master_write),                             //                                                         .write
+ 		.fpga_only_master_master_writedata                              (fpga_only_master_master_writedata),                         //                                                         .writedata
+ 		.mm_bridge_0_m0_address                                         (mm_bridge_0_m0_address),                                    //                                           mm_bridge_0_m0.address
+-		.mm_bridge_0_m0_waitrequest                                     (mm_bridge_0_m0_waitrequest),                                //                                                         .waitrequest
++		.mm_bridge_0_m0_waitrequest                                     (legacy_wait),                                //                                                         .waitrequest
+ 		.mm_bridge_0_m0_burstcount                                      (mm_bridge_0_m0_burstcount),                                 //                                                         .burstcount
+ 		.mm_bridge_0_m0_byteenable                                      (mm_bridge_0_m0_byteenable),                                 //                                                         .byteenable
+-		.mm_bridge_0_m0_read                                            (mm_bridge_0_m0_read),                                       //                                                         .read
+-		.mm_bridge_0_m0_readdata                                        (mm_bridge_0_m0_readdata),                                   //                                                         .readdata
+-		.mm_bridge_0_m0_readdatavalid                                   (mm_bridge_0_m0_readdatavalid),                              //                                                         .readdatavalid
+-		.mm_bridge_0_m0_write                                           (mm_bridge_0_m0_write),                                      //                                                         .write
++		.mm_bridge_0_m0_read                                            (legacy_read),                                       //                                                         .read
++		.mm_bridge_0_m0_readdata                                        (legacy_read_data),                                   //                                                         .readdata
++		.mm_bridge_0_m0_readdatavalid                                   (legacy_valid),                              //                                                         .readdatavalid
++		.mm_bridge_0_m0_write                                           (legacy_write),                                      //                                                         .write
+ 		.mm_bridge_0_m0_writedata                                       (mm_bridge_0_m0_writedata),                                  //                                                         .writedata
+ 		.mm_bridge_0_m0_debugaccess                                     (mm_bridge_0_m0_debugaccess),                                //                                                         .debugaccess
+ 		.alt_vip_vfr_hdmi_avalon_slave_address                          (mm_interconnect_2_alt_vip_vfr_hdmi_avalon_slave_address),   //                            alt_vip_vfr_hdmi_avalon_slave.address

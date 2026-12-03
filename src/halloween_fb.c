@@ -1,0 +1,772 @@
+/*
+ * Holiday Survival - Halloween Mode
+ * Reconstructed from the working project developed in this chat.
+ * NOTE: This is NOT a byte-for-byte copy of the latest file on the DE10-Nano.
+ * Uses the existing /dev/video pixel/box/line/clear/sync interface.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <ctype.h>
+#include <termios.h>
+#include <signal.h>
+#include <sys/time.h>
+#include <time.h>
+
+#define MAX_ZOMBIES 24
+#define MAX_BULLETS 12
+#define MAGAZINE_SIZE 12
+#define BULLET_SPEED 4
+#define RELOAD_TIME 2000
+#define ZOMBIE_DELAY 180
+
+int fd, screen_x, screen_y;
+char command[128];
+struct termios old_terminal;
+int terminal_changed = 0;
+volatile sig_atomic_t stop = 0;
+
+int zx[MAX_ZOMBIES], zy[MAX_ZOMBIES], zombie_alive[MAX_ZOMBIES];
+int bx[MAX_BULLETS], by[MAX_BULLETS];
+int bdx[MAX_BULLETS], bdy[MAX_BULLETS], bullet_alive[MAX_BULLETS];
+int ammo = MAGAZINE_SIZE, reloading = 0, kills = 0, lives = 5;
+long reload_start = 0, last_hit = 0, game_start = 0;
+
+static FILE *graphics_metrics = NULL;
+static unsigned long graphics_frame_index = 0;
+static unsigned long graphics_box_calls = 0;
+static unsigned long graphics_line_calls = 0;
+static double graphics_metrics_start_ms = 0;
+
+static double graphics_monotonic_ms(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+    return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1000000.0;
+}
+static void graphics_metrics_close(void) {
+    if (graphics_metrics) {
+        fflush(graphics_metrics);
+        fclose(graphics_metrics);
+        graphics_metrics = NULL;
+    }
+}
+static void graphics_metrics_open(void) {
+    const char *filename = getenv("HALLOWEEN_METRICS_CSV");
+    if (!filename || !filename[0]) return;
+    graphics_metrics = fopen(filename, "w");
+    if (!graphics_metrics) { perror("HALLOWEEN_METRICS_CSV"); return; }
+    fprintf(graphics_metrics, "frame,elapsed_ms,render_wall_ms,box_commands,line_commands,alive_zombies,active_bullets\n");
+    graphics_metrics_start_ms = graphics_monotonic_ms();
+    atexit(graphics_metrics_close);
+}
+static void graphics_metrics_frame(double start, unsigned long before_boxes, unsigned long before_lines) {
+    if (!graphics_metrics) return;
+    int zombies = 0, bullets = 0;
+    for (int i = 0; i < MAX_ZOMBIES; ++i) if (zombie_alive[i]) ++zombies;
+    for (int i = 0; i < MAX_BULLETS; ++i) if (bullet_alive[i]) ++bullets;
+    double end = graphics_monotonic_ms();
+    fprintf(graphics_metrics, "%lu,%.3f,%.3f,%lu,%lu,%d,%d\n",
+        ++graphics_frame_index, end - graphics_metrics_start_ms, end - start,
+        graphics_box_calls - before_boxes, graphics_line_calls - before_lines, zombies, bullets);
+    if (!(graphics_frame_index % 60)) fflush(graphics_metrics);
+}
+
+
+#include <stdint.h>
+#include <sys/mman.h>
+#include <sys/ioctl.h>
+#include <linux/fb.h>
+
+static struct fb_var_screeninfo vi;
+static struct fb_fix_screeninfo fi;
+static unsigned char *fb;
+static uint32_t canvas[240][320];
+static int scale, offset_x, offset_y;
+
+static uint32_t channel(unsigned int v, struct fb_bitfield f)
+{
+    if (!f.length) return 0;
+    return (uint32_t)(((uint64_t)v *
+        ((1ULL << f.length) - 1) / 255) << f.offset);
+}
+
+static uint32_t convert_color(int c)
+{
+    unsigned int r = ((c >> 5) & 7) * 255 / 7;
+    unsigned int g = ((c >> 2) & 7) * 255 / 7;
+    unsigned int b = (c & 3) * 255 / 3;
+
+    return channel(r, vi.red) |
+           channel(g, vi.green) |
+           channel(b, vi.blue) |
+           channel(255, vi.transp);
+}
+
+static int fb_init(void)
+{
+    fd = open("/dev/fb0", O_RDWR);
+    if (fd < 0) {
+        perror("Opening framebuffer");
+        return -1;
+    }
+
+    if (ioctl(fd, FBIOGET_VSCREENINFO, &vi) < 0 ||
+        ioctl(fd, FBIOGET_FSCREENINFO, &fi) < 0) {
+        perror("Framebuffer information");
+        close(fd);
+        return -1;
+    }
+
+    if (vi.bits_per_pixel != 32 ||
+        vi.xres < 320 || vi.yres < 240 ||
+        vi.red.length > 8 || vi.green.length > 8 ||
+        vi.blue.length > 8 || vi.transp.length > 8 ||
+        vi.xoffset + vi.xres > vi.xres_virtual ||
+        vi.yoffset + vi.yres > vi.yres_virtual ||
+        (uint64_t)(vi.xoffset + vi.xres) * 4 > fi.line_length ||
+        (uint64_t)(vi.yoffset + vi.yres) *
+        fi.line_length > fi.smem_len) {
+        fprintf(stderr, "Unsupported framebuffer format\n");
+        close(fd);
+        return -1;
+    }
+
+    fb = mmap(NULL, fi.smem_len, PROT_READ | PROT_WRITE,
+              MAP_SHARED, fd, 0);
+
+    if (fb == MAP_FAILED) {
+        perror("Framebuffer mmap");
+        close(fd);
+        return -1;
+    }
+
+    scale = vi.xres / 320;
+    if (vi.yres / 240 < (unsigned)scale)
+        scale = vi.yres / 240;
+
+    offset_x = (vi.xres - 320 * scale) / 2;
+    offset_y = (vi.yres - 240 * scale) / 2;
+
+    screen_x = 320;
+    screen_y = 240;
+
+    printf("Framebuffer: %ux%u, %u bpp, stride=%u\n",
+           vi.xres, vi.yres, vi.bits_per_pixel,
+           fi.line_length);
+
+    return 0;
+}
+
+static void fb_box(int x1, int y1, int x2, int y2, int c)
+{
+    int x, y;
+    uint32_t color = convert_color(c);
+
+    if (x1 < 0) x1 = 0;
+    if (y1 < 0) y1 = 0;
+    if (x2 > 319) x2 = 319;
+    if (y2 > 239) y2 = 239;
+
+    for (y = y1; y <= y2; y++)
+        for (x = x1; x <= x2; x++)
+            canvas[y][x] = color;
+}
+
+static void fb_line(int x0, int y0, int x1, int y1, int c)
+{
+    int dx = abs(x1-x0), sx = x0<x1 ? 1 : -1;
+    int dy = -abs(y1-y0), sy = y0<y1 ? 1 : -1;
+    int err = dx+dy;
+
+    while (1) {
+        fb_box(x0,y0,x0,y0,c);
+        if (x0 == x1 && y0 == y1) break;
+
+        int e = 2*err;
+        if (e >= dy) { err += dy; x0 += sx; }
+        if (e <= dx) { err += dx; y0 += sy; }
+    }
+}
+
+static void fb_clear(void)
+{
+    fb_box(0, 0, 319, 239, 0);
+}
+
+static void fb_sync(void)
+{
+    int x, y, sx, sy;
+
+    for (y = 0; y < 240; y++) {
+        uint32_t row[320 * scale];
+
+        for (x = 0; x < 320; x++)
+            for (sx = 0; sx < scale; sx++)
+                row[x*scale+sx] = canvas[y][x];
+
+        for (sy = 0; sy < scale; sy++) {
+            unsigned char *dst = fb +
+                (vi.yoffset + offset_y + y*scale+sy)
+                * fi.line_length +
+                (vi.xoffset + offset_x)*4;
+
+            memcpy(dst, row, 320*scale*4);
+        }
+    }
+}
+
+long getTime(void)
+{
+    struct timeval t;
+    gettimeofday(&t, NULL);
+    return t.tv_sec * 1000L + t.tv_usec / 1000;
+}
+
+void stopGame(int signal_number)
+{
+    (void)signal_number;
+    stop = 1;
+}
+
+void restoreKeyboard(void)
+{
+    if (terminal_changed) {
+        tcsetattr(STDIN_FILENO, TCSANOW, &old_terminal);
+        terminal_changed = 0;
+    }
+}
+
+int setupKeyboard(void)
+{
+    struct termios t;
+    if (tcgetattr(STDIN_FILENO, &old_terminal) != 0) return -1;
+    t = old_terminal;
+    t.c_lflag &= ~(ICANON | ECHO);
+    t.c_cc[VMIN] = 0;
+    t.c_cc[VTIME] = 0;
+    if (tcsetattr(STDIN_FILENO, TCSANOW, &t) != 0) return -1;
+    terminal_changed = 1;
+    return 0;
+}
+
+void box(int x1, int y1, int x2, int y2, int color)
+{
+    fb_box(x1, y1, x2, y2, color);
+    if (graphics_metrics) ++graphics_box_calls;
+}
+
+void line(int x1, int y1, int x2, int y2, int color)
+{
+    fb_line(x1, y1, x2, y2, color);
+    if (graphics_metrics) ++graphics_line_calls;
+}
+
+void drawBackground(void)
+{
+    int row, col, sx, sy, x1, x2, y2, color;
+    box(0, 0, screen_x - 1, screen_y - 1, 0x49);
+    for (row = 0; row < screen_y / 9 + 1; row++) {
+        for (col = -1; col < screen_x / 16 + 2; col++) {
+            sx = col * 16 + (row % 2) * 8;
+            sy = row * 9;
+            if ((row + col + 300) % 4 == 0) color = 0xB6;
+            else if ((row + col + 300) % 4 == 1) color = 0x92;
+            else color = 0x49;
+            x1 = sx;
+            x2 = sx + 14;
+            y2 = sy + 7;
+            if (x1 < 0) x1 = 0;
+            if (x2 >= screen_x) x2 = screen_x - 1;
+            if (y2 >= screen_y) y2 = screen_y - 1;
+            if (x1 <= x2 && sy <= y2) box(x1, sy, x2, y2, color);
+        }
+    }
+}
+
+void drawGun(int x, int y, int dx, int dy)
+{
+    int hx, hy;
+    if (dx == 1 && dy == 0) {
+        box(x + 11, y + 6, x + 14, y + 9, 0xF1);
+        box(x + 14, y + 6, x + 16, y + 11, 0x00);
+        box(x + 15, y + 4, x + 20, y + 7, 0x00);
+        box(x + 20, y + 4, x + 26, y + 6, 0x00);
+        line(x + 17, y + 4, x + 24, y + 4, 0x92);
+        box(x + 25, y + 3, x + 26, y + 4, 0x00);
+    } else if (dx == -1 && dy == 0) {
+        box(x - 14, y + 6, x - 11, y + 9, 0xF1);
+        box(x - 16, y + 6, x - 14, y + 11, 0x00);
+        box(x - 20, y + 4, x - 15, y + 7, 0x00);
+        box(x - 26, y + 4, x - 20, y + 6, 0x00);
+        line(x - 24, y + 4, x - 17, y + 4, 0x92);
+        box(x - 26, y + 3, x - 25, y + 4, 0x00);
+    } else if (dx == 0 && dy == -1) {
+        box(x + 10, y + 5, x + 13, y + 6, 0x00);
+        box(x + 11, y + 1, x + 14, y + 4, 0x00);
+        box(x + 12, y - 7, x + 13, y + 1, 0x00);
+        box(x + 13, y - 8, x + 14, y - 7, 0x00);
+        box(x + 9, y + 4, x + 11, y + 7, 0xF1);
+    } else if (dx == 0 && dy == 1) {
+        box(x - 13, y + 5, x - 10, y + 6, 0x00);
+        box(x - 14, y + 7, x - 11, y + 10, 0x00);
+        box(x - 13, y + 10, x - 12, y + 18, 0x00);
+        box(x - 14, y + 18, x - 13, y + 19, 0x00);
+        box(x - 10, y + 4, x - 8, y + 7, 0xF1);
+    } else if (dx == 1 && dy == -1) {
+        hx = x + 11; hy = y + 7;
+        box(hx - 2, hy + 1, hx, hy + 3, 0xF1);
+        box(hx, hy - 1, hx + 3, hy + 2, 0x00);
+        box(hx + 1, hy + 1, hx + 3, hy + 6, 0x00);
+        box(hx + 3, hy - 3, hx + 5, hy - 1, 0x00);
+        box(hx + 5, hy - 5, hx + 7, hy - 3, 0x00);
+        box(hx + 7, hy - 7, hx + 9, hy - 5, 0x00);
+        box(hx + 9, hy - 9, hx + 11, hy - 7, 0x00);
+    } else if (dx == -1 && dy == -1) {
+        hx = x - 11; hy = y + 7;
+        box(hx, hy + 1, hx + 2, hy + 3, 0xF1);
+        box(hx - 3, hy - 1, hx, hy + 2, 0x00);
+        box(hx - 3, hy + 1, hx - 1, hy + 6, 0x00);
+        box(hx - 5, hy - 3, hx - 3, hy - 1, 0x00);
+        box(hx - 7, hy - 5, hx - 5, hy - 3, 0x00);
+        box(hx - 9, hy - 7, hx - 7, hy - 5, 0x00);
+        box(hx - 11, hy - 9, hx - 9, hy - 7, 0x00);
+    } else if (dx == 1 && dy == 1) {
+        hx = x + 11; hy = y + 7;
+        box(hx - 2, hy - 1, hx, hy + 1, 0xF1);
+        box(hx, hy - 1, hx + 3, hy + 2, 0x00);
+        box(hx + 1, hy + 1, hx + 3, hy + 6, 0x00);
+        box(hx + 3, hy + 2, hx + 5, hy + 4, 0x00);
+        box(hx + 5, hy + 4, hx + 7, hy + 6, 0x00);
+        box(hx + 7, hy + 6, hx + 9, hy + 8, 0x00);
+        box(hx + 9, hy + 8, hx + 11, hy + 10, 0x00);
+    } else if (dx == -1 && dy == 1) {
+        hx = x - 11; hy = y + 7;
+        box(hx, hy - 1, hx + 2, hy + 1, 0xF1);
+        box(hx - 3, hy - 1, hx, hy + 2, 0x00);
+        box(hx - 3, hy + 1, hx - 1, hy + 6, 0x00);
+        box(hx - 5, hy + 2, hx - 3, hy + 4, 0x00);
+        box(hx - 7, hy + 4, hx - 5, hy + 6, 0x00);
+        box(hx - 9, hy + 6, hx - 7, hy + 8, 0x00);
+        box(hx - 11, hy + 8, hx - 9, hy + 10, 0x00);
+    }
+}
+
+void drawPlayer(int x, int y, int dx, int dy)
+{
+    box(x - 7, y + 14, x - 2, y + 18, 0x00);
+    box(x + 2, y + 14, x + 7, y + 18, 0x00);
+    box(x - 6, y + 9, x - 2, y + 15, 0x01);
+    box(x + 2, y + 9, x + 6, y + 15, 0x01);
+    box(x - 11, y, x - 8, y + 5, 0x02);
+    box(x - 11, y + 5, x - 8, y + 9, 0xF1);
+    box(x + 8, y, x + 11, y + 5, 0x02);
+    box(x + 8, y + 5, x + 11, y + 9, 0xF1);
+    box(x - 8, y - 1, x + 8, y + 12, 0x01);
+    box(x - 7, y, x + 7, y + 11, 0x03);
+    line(x - 6, y + 2, x - 6, y + 9, 0x02);
+    line(x + 6, y + 2, x + 6, y + 9, 0x02);
+    box(x - 6, y + 11, x + 6, y + 12, 0x00);
+    box(x - 1, y + 11, x + 1, y + 12, 0xB6);
+    box(x - 2, y - 5, x + 2, y, 0xF1);
+    box(x - 4, y - 1, x - 2, y, 0xFF);
+    box(x + 2, y - 1, x + 4, y, 0xFF);
+    box(x - 6, y - 15, x + 6, y - 5, 0xF1);
+    box(x - 7, y - 11, x - 6, y - 8, 0xF1);
+    box(x + 6, y - 11, x + 7, y - 8, 0xF1);
+    box(x - 6, y - 17, x + 6, y - 15, 0x00);
+    box(x - 6, y - 15, x - 5, y - 12, 0x00);
+    box(x + 5, y - 15, x + 6, y - 13, 0x00);
+    line(x - 4, y - 13, x - 2, y - 13, 0x00);
+    line(x + 2, y - 13, x + 4, y - 13, 0x00);
+    box(x - 4, y - 11, x - 3, y - 10, 0x00);
+    box(x + 3, y - 11, x + 4, y - 10, 0x00);
+    box(x, y - 9, x, y - 8, 0xD1);
+    line(x - 2, y - 6, x + 2, y - 6, 0x00);
+    drawGun(x, y, dx, dy);
+    if (dx == 0 && dy == 1) box(x - 8, y + 7, x - 8, y + 9, 0xF1);
+}
+
+void drawZombie(int x, int y)
+{
+    box(x - 7, y + 14, x - 2, y + 18, 0x20);
+    box(x + 2, y + 14, x + 7, y + 18, 0x20);
+    box(x - 7, y + 9, x - 1, y + 15, 0x48);
+    box(x + 1, y + 9, x + 7, y + 15, 0x48);
+    box(x - 5, y + 11, x - 3, y + 13, 0x92);
+    box(x + 4, y + 12, x + 6, y + 14, 0x64);
+    box(x - 12, y + 1, x - 9, y + 9, 0x4C);
+    box(x + 9, y + 1, x + 12, y + 9, 0x4C);
+    box(x - 12, y + 6, x - 9, y + 9, 0x6C);
+    box(x + 9, y + 6, x + 12, y + 9, 0x6C);
+    box(x - 9, y - 1, x + 9, y + 10, 0x20);
+    box(x - 8, y, x + 8, y + 9, 0xB6);
+    box(x - 7, y + 8, x - 5, y + 11, 0xB6);
+    box(x - 2, y + 8, x + 1, y + 10, 0xB6);
+    box(x + 5, y + 8, x + 7, y + 11, 0xB6);
+    box(x - 7, y + 2, x - 5, y + 3, 0x6C);
+    box(x + 4, y + 3, x + 6, y + 5, 0x6C);
+    box(x, y + 5, x + 1, y + 7, 0x5A);
+    box(x - 3, y - 5, x + 3, y, 0x4C);
+    box(x - 7, y - 16, x + 7, y - 5, 0x4C);
+    box(x - 8, y - 12, x - 7, y - 9, 0x6C);
+    box(x + 7, y - 12, x + 8, y - 9, 0x6C);
+    box(x - 5, y - 9, x + 5, y - 7, 0x6C);
+    box(x - 7, y - 18, x + 5, y - 16, 0x20);
+    box(x - 8, y - 16, x - 5, y - 14, 0x20);
+    box(x + 4, y - 16, x + 7, y - 13, 0x20);
+    box(x - 4, y - 19, x - 3, y - 17, 0x20);
+    box(x + 1, y - 19, x + 2, y - 17, 0x20);
+    box(x + 4, y - 17, x + 5, y - 15, 0x6C);
+    box(x - 5, y - 13, x - 3, y - 11, 0x00);
+    box(x + 3, y - 13, x + 5, y - 11, 0x00);
+    box(x - 1, y - 10, x, y - 9, 0x44);
+    box(x - 3, y - 7, x + 4, y - 5, 0x20);
+    box(x - 2, y - 7, x - 1, y - 6, 0xFF);
+    box(x + 2, y - 7, x + 3, y - 6, 0xFF);
+    box(x + 4, y - 5, x + 4, y - 3, 0x6C);
+}
+
+/* Small 5x7 pixel font. */
+void drawLetter(int x, int y, char letter)
+{
+    const char *shape[7];
+    int r, c;
+    switch (letter) {
+    case 'A': shape[0]="01110";shape[1]="10001";shape[2]="10001";shape[3]="11111";shape[4]="10001";shape[5]="10001";shape[6]="10001";break;
+    case 'M': shape[0]="10001";shape[1]="11011";shape[2]="10101";shape[3]="10101";shape[4]="10001";shape[5]="10001";shape[6]="10001";break;
+    case 'O': shape[0]="01110";shape[1]="10001";shape[2]="10001";shape[3]="10001";shape[4]="10001";shape[5]="10001";shape[6]="01110";break;
+    case 'R': shape[0]="11110";shape[1]="10001";shape[2]="10001";shape[3]="11110";shape[4]="10100";shape[5]="10010";shape[6]="10001";break;
+    case 'E': shape[0]="11111";shape[1]="10000";shape[2]="10000";shape[3]="11110";shape[4]="10000";shape[5]="10000";shape[6]="11111";break;
+    case 'L': shape[0]="10000";shape[1]="10000";shape[2]="10000";shape[3]="10000";shape[4]="10000";shape[5]="10000";shape[6]="11111";break;
+    case 'D': shape[0]="11110";shape[1]="10001";shape[2]="10001";shape[3]="10001";shape[4]="10001";shape[5]="10001";shape[6]="11110";break;
+    case 'I': shape[0]="11111";shape[1]="00100";shape[2]="00100";shape[3]="00100";shape[4]="00100";shape[5]="00100";shape[6]="11111";break;
+    case 'N': shape[0]="10001";shape[1]="11001";shape[2]="10101";shape[3]="10101";shape[4]="10011";shape[5]="10001";shape[6]="10001";break;
+    case 'G': shape[0]="01111";shape[1]="10000";shape[2]="10000";shape[3]="10111";shape[4]="10001";shape[5]="10001";shape[6]="01110";break;
+    case 'K': shape[0]="10001";shape[1]="10010";shape[2]="10100";shape[3]="11000";shape[4]="10100";shape[5]="10010";shape[6]="10001";break;
+    case 'S': shape[0]="01111";shape[1]="10000";shape[2]="10000";shape[3]="01110";shape[4]="00001";shape[5]="00001";shape[6]="11110";break;
+    case 'V': shape[0]="10001";shape[1]="10001";shape[2]="10001";shape[3]="10001";shape[4]="10001";shape[5]="01010";shape[6]="00100";break;
+    case 'T': shape[0]="11111";shape[1]="00100";shape[2]="00100";shape[3]="00100";shape[4]="00100";shape[5]="00100";shape[6]="00100";break;
+    case 'Y': shape[0]="10001";shape[1]="10001";shape[2]="01010";shape[3]="00100";shape[4]="00100";shape[5]="00100";shape[6]="00100";break;
+    case 'X': shape[0]="10001";shape[1]="10001";shape[2]="01010";shape[3]="00100";shape[4]="01010";shape[5]="10001";shape[6]="10001";break;
+    case '0': shape[0]="01110";shape[1]="10001";shape[2]="10011";shape[3]="10101";shape[4]="11001";shape[5]="10001";shape[6]="01110";break;
+    case '1': shape[0]="00100";shape[1]="01100";shape[2]="00100";shape[3]="00100";shape[4]="00100";shape[5]="00100";shape[6]="01110";break;
+    case '2': shape[0]="01110";shape[1]="10001";shape[2]="00001";shape[3]="00010";shape[4]="00100";shape[5]="01000";shape[6]="11111";break;
+    case '3': shape[0]="11110";shape[1]="00001";shape[2]="00001";shape[3]="01110";shape[4]="00001";shape[5]="00001";shape[6]="11110";break;
+    case '4': shape[0]="00010";shape[1]="00110";shape[2]="01010";shape[3]="10010";shape[4]="11111";shape[5]="00010";shape[6]="00010";break;
+    case '5': shape[0]="11111";shape[1]="10000";shape[2]="10000";shape[3]="11110";shape[4]="00001";shape[5]="00001";shape[6]="11110";break;
+    case '6': shape[0]="01110";shape[1]="10000";shape[2]="10000";shape[3]="11110";shape[4]="10001";shape[5]="10001";shape[6]="01110";break;
+    case '7': shape[0]="11111";shape[1]="00001";shape[2]="00010";shape[3]="00100";shape[4]="01000";shape[5]="01000";shape[6]="01000";break;
+    case '8': shape[0]="01110";shape[1]="10001";shape[2]="10001";shape[3]="01110";shape[4]="10001";shape[5]="10001";shape[6]="01110";break;
+    case '9': shape[0]="01110";shape[1]="10001";shape[2]="10001";shape[3]="01111";shape[4]="00001";shape[5]="00001";shape[6]="01110";break;
+    default: return; /* Spaces */
+    }
+    for (r = 0; r < 7; r++) {
+        for (c = 0; c < 5; c++) {
+            if (shape[r][c] == '1') box(x + c, y + r, x + c, y + r, 0xFF);
+        }
+    }
+}
+
+void drawText(int x, int y, const char *message)
+{
+    int i;
+    for (i = 0; message[i]; i++) drawLetter(x + i * 6, y, message[i]);
+}
+
+void drawHearts(void)
+{
+    int i, xx, color;
+    for (i = 0; i < 5; i++) {
+        xx = screen_x - 55 + i * 10;
+        color = (i < lives) ? 0xE0 : 0x49;
+        box(xx + 1, 3, xx + 2, 4, color);
+        box(xx + 5, 3, xx + 6, 4, color);
+        box(xx, 5, xx + 7, 7, color);
+        box(xx + 1, 8, xx + 6, 8, color);
+        box(xx + 2, 9, xx + 5, 9, color);
+        box(xx + 3, 10, xx + 4, 10, color);
+    }
+}
+
+void drawAmmo(void)
+{
+    int i, start, color;
+    char count[24];
+    box(0, 0, screen_x - 1, 17, 0x00);
+    drawText(5, 5, "KILLS");
+    sprintf(count, "%d", kills);
+    drawText(39, 5, count);
+    drawText((screen_x - 24) / 2, 2, "AMMO");
+    start = (screen_x - 107) / 2;
+    for (i = 0; i < MAGAZINE_SIZE; i++) {
+        color = (i < ammo) ? 0xFC : 0x49;
+        box(start + i * 9, 11, start + i * 9 + 6, 15, color);
+    }
+    drawHearts();
+    if (reloading && ((getTime() - reload_start) / 250) % 2 == 0) {
+        box(130, 1, 190, 9, 0x00);
+        drawText((screen_x - 54) / 2, 2, "RELOADING");
+    }
+}
+
+void addBullet(int x, int y, int dx, int dy)
+{
+    int i;
+    if (reloading || ammo == 0) return;
+    for (i = 0; i < MAX_BULLETS; i++) if (!bullet_alive[i]) break;
+    if (i == MAX_BULLETS) return;
+
+    if (dx == 1 && dy == 0) { bx[i] = x + 28; by[i] = y + 5; }
+    else if (dx == -1 && dy == 0) { bx[i] = x - 29; by[i] = y + 5; }
+    else if (dx == 0 && dy == -1) { bx[i] = x + 13; by[i] = y - 11; }
+    else if (dx == 0 && dy == 1) { bx[i] = x - 14; by[i] = y + 22; }
+    else if (dx == 1 && dy == -1) { bx[i] = x + 24; by[i] = y - 5; }
+    else if (dx == -1 && dy == -1) { bx[i] = x - 25; by[i] = y - 5; }
+    else if (dx == 1 && dy == 1) { bx[i] = x + 24; by[i] = y + 20; }
+    else { bx[i] = x - 25; by[i] = y + 20; }
+
+    bdx[i] = dx; bdy[i] = dy; bullet_alive[i] = 1;
+    ammo--;
+    if (ammo == 0) { reloading = 1; reload_start = getTime(); }
+}
+
+void moveBullets(void)
+{
+    int i, j, step;
+    for (i = 0; i < MAX_BULLETS; i++) {
+        if (!bullet_alive[i]) continue;
+        for (step = 0; step < BULLET_SPEED && bullet_alive[i]; step++) {
+            bx[i] += bdx[i]; by[i] += bdy[i];
+            if (bx[i] < 0 || bx[i] >= screen_x - 1 || by[i] < 18 || by[i] >= screen_y - 1) {
+                bullet_alive[i] = 0;
+                break;
+            }
+            for (j = 0; j < MAX_ZOMBIES; j++) {
+                if (zombie_alive[j] &&
+                    bx[i] + 1 >= zx[j] - 12 && bx[i] <= zx[j] + 12 &&
+                    by[i] + 1 >= zy[j] - 19 && by[i] <= zy[j] + 18) {
+                    zombie_alive[j] = 0; bullet_alive[i] = 0; kills++;
+                    printf("\rZombies eliminated: %d   ", kills);
+                    fflush(stdout);
+                    break;
+                }
+            }
+        }
+    }
+}
+
+int spawnDelay(long elapsed)
+{
+    if (elapsed < 15000) return 3000;
+    if (elapsed < 30000) return 2000;
+    if (elapsed < 45000) return 1000;
+    return 500;
+}
+
+void spawnZombie(int px, int py)
+{
+    int i, side;
+    for (i = 0; i < MAX_ZOMBIES; i++) if (!zombie_alive[i]) break;
+    if (i == MAX_ZOMBIES) return;
+    side = rand() % 4;
+    if (side == 0) { zx[i] = 13; zy[i] = 45 + rand() % (screen_y - 70); }
+    else if (side == 1) { zx[i] = screen_x - 14; zy[i] = 45 + rand() % (screen_y - 70); }
+    else if (side == 2) { zx[i] = 13 + rand() % (screen_x - 26); zy[i] = 44; }
+    else { zx[i] = 13 + rand() % (screen_x - 26); zy[i] = screen_y - 20; }
+    if (abs(zx[i] - px) < 28 && abs(zy[i] - py) < 35) {
+        if (side <= 1) zy[i] = (py < screen_y / 2) ? screen_y - 20 : 44;
+        else zx[i] = (px < screen_x / 2) ? screen_x - 14 : 13;
+    }
+    zombie_alive[i] = 1;
+}
+
+void checkPlayerHit(int px, int py, long now)
+{
+    int i;
+    if (now - last_hit < 1000) return;
+    for (i = 0; i < MAX_ZOMBIES; i++) {
+        if (zombie_alive[i] && abs(zx[i] - px) < 17 && abs(zy[i] - py) < 25) {
+            lives--;
+            last_hit = now;
+            printf("\rLives: %d  Zombies eliminated: %d    ", lives, kills);
+            fflush(stdout);
+            return;
+        }
+    }
+}
+
+void moveZombies(int px, int py)
+{
+    int i;
+    for (i = 0; i < MAX_ZOMBIES; i++) {
+        if (!zombie_alive[i]) continue;
+        if (zx[i] < px - 2) zx[i]++;
+        else if (zx[i] > px + 2) zx[i]--;
+        if (zy[i] < py - 2) zy[i]++;
+        else if (zy[i] > py + 2) zy[i]--;
+    }
+}
+
+void drawScreen(int x, int y, int dx, int dy)
+{
+    int i;
+    double started = 0;
+    unsigned long before_boxes = 0, before_lines = 0;
+    if (graphics_metrics) {
+        started = graphics_monotonic_ms();
+        before_boxes = graphics_box_calls;
+        before_lines = graphics_line_calls;
+    }
+    fb_clear();
+    drawBackground();
+    for (i = 0; i < MAX_ZOMBIES; i++)
+        if (zombie_alive[i]) drawZombie(zx[i], zy[i]);
+    if (getTime() - last_hit >= 1000 || (getTime() / 120) % 2 == 0)
+        drawPlayer(x, y, dx, dy);
+    for (i = 0; i < MAX_BULLETS; i++)
+        if (bullet_alive[i]) box(bx[i], by[i], bx[i] + 1, by[i] + 1, 0xFC);
+    drawAmmo();
+    fb_sync();
+    graphics_metrics_frame(started, before_boxes, before_lines);
+}
+
+void drawGameOver(long seconds)
+{
+    char count[32];
+    int left = (screen_x - 196) / 2;
+    int top = (screen_y - 114) / 2;
+    fb_clear();
+    drawBackground();
+    box(left, top, left + 195, top + 113, 0x00);
+    line(left, top, left + 195, top, 0xE0);
+    line(left, top + 113, left + 195, top + 113, 0xE0);
+    line(left, top, left, top + 113, 0xE0);
+    line(left + 195, top, left + 195, top + 113, 0xE0);
+    drawText((screen_x - 9 * 6) / 2, top + 14, "GAME OVER");
+    sprintf(count, "KILLS %d", kills);
+    drawText((screen_x - (int)strlen(count) * 6) / 2, top + 43, count);
+    sprintf(count, "TIME %ld S", seconds);
+    drawText((screen_x - (int)strlen(count) * 6) / 2, top + 58, count);
+    drawText((screen_x - 7 * 6) / 2, top + 82, "R RETRY");
+    drawText((screen_x - 6 * 6) / 2, top + 96, "X EXIT");
+    fb_sync();
+}
+
+void resetGame(int *x, int *y)
+{
+    int i;
+    for (i = 0; i < MAX_BULLETS; i++) bullet_alive[i] = 0;
+    for (i = 0; i < MAX_ZOMBIES; i++) zombie_alive[i] = 0;
+    ammo = MAGAZINE_SIZE;
+    reloading = 0;
+    reload_start = 0;
+    kills = 0;
+    lives = 5;
+    game_start = getTime();
+    last_hit = game_start - 1000;
+    *x = screen_x / 2;
+    *y = screen_y / 2;
+    spawnZombie(*x, *y);
+    spawnZombie(*x, *y);
+    spawnZombie(*x, *y);
+}
+
+int main(void)
+{
+    char buffer[32], key;
+    int n, x, y, dx, dy, aim_x, aim_y, redraw, retry;
+    long last_move, last_frame, last_spawn, now, seconds;
+
+    if (fb_init() != 0) return 1;
+    if (setupKeyboard() != 0) {
+        printf("Error setting up keyboard\n"); close(fd); return 1;
+    }
+    graphics_metrics_open();
+    signal(SIGINT, stopGame);
+    signal(SIGTERM, stopGame);
+    srand((unsigned int)time(NULL));
+    printf("Halloween Survival\n");
+    printf("W A S D Q E Z C = move/aim, F = fire, X = exit\n");
+    printf("No Enter needed\n");
+
+    do {
+        retry = 0;
+        aim_x = 1; aim_y = 0;
+        resetGame(&x, &y);
+        last_move = game_start;
+        last_frame = game_start;
+        last_spawn = game_start;
+        drawScreen(x, y, aim_x, aim_y);
+
+        while (!stop && lives > 0) {
+            redraw = 0;
+            while (read(STDIN_FILENO, &key, 1) == 1) {
+                key = tolower((unsigned char)key);
+                if (key == 'x') { stop = 1; break; }
+                if (key == 'f') { addBullet(x, y, aim_x, aim_y); redraw = 1; continue; }
+                dx = 0; dy = 0;
+                if (key == 'w') dy = -1;
+                else if (key == 's') dy = 1;
+                else if (key == 'a') dx = -1;
+                else if (key == 'd') dx = 1;
+                else if (key == 'q') { dx = -1; dy = -1; }
+                else if (key == 'e') { dx = 1; dy = -1; }
+                else if (key == 'z') { dx = -1; dy = 1; }
+                else if (key == 'c') { dx = 1; dy = 1; }
+                else continue;
+                aim_x = dx; aim_y = dy;
+                x += dx * 3; y += dy * 3;
+                if (x < 30) x = 30;
+                if (x > screen_x - 30) x = screen_x - 30;
+                if (y < 43) y = 43;
+                if (y > screen_y - 25) y = screen_y - 25;
+                redraw = 1;
+            }
+            if (stop) break;
+            now = getTime();
+            if (reloading && now - reload_start >= RELOAD_TIME) {
+                reloading = 0; ammo = MAGAZINE_SIZE; redraw = 1;
+            }
+            if (now - last_spawn >= spawnDelay(now - game_start)) {
+                spawnZombie(x, y);
+                last_spawn = now;
+                redraw = 1;
+            }
+            checkPlayerHit(x, y, now);
+            if (lives == 0) break;
+            if (now - last_move >= ZOMBIE_DELAY) {
+                moveZombies(x, y); last_move = now; redraw = 1;
+                checkPlayerHit(x, y, now);
+            }
+            if (lives == 0) break;
+            if (now - last_frame >= 30) {
+                moveBullets(); last_frame = now; redraw = 1;
+            }
+            if (redraw) drawScreen(x, y, aim_x, aim_y);
+            usleep(10000);
+        }
+
+        if (!stop && lives == 0) {
+            seconds = (getTime() - game_start) / 1000;
+            drawGameOver(seconds);
+            printf("\nGame Over! Time: %ld seconds, Kills: %d\n", seconds, kills);
+            printf("Press R to retry or X to exit (no Enter)\n");
+            while (!stop) {
+                if (read(STDIN_FILENO, &key, 1) == 1) {
+                    key = tolower((unsigned char)key);
+                    if (key == 'r') { retry = 1; break; }
+                    if (key == 'x') { stop = 1; break; }
+                }
+                usleep(10000);
+            }
+        }
+    } while (retry && !stop);
+
+    restoreKeyboard();
+    munmap(fb, fi.smem_len);
+    close(fd);
+    printf("\nGame closed\n");
+    return 0;
+}

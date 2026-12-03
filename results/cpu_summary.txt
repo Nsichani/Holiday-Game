@@ -1,0 +1,19 @@
+ENEB454 FINAL PROJECT
+CPU GRAPHICS BENCHMARK
+
+Platform: Terasic DE10-Nano
+Processor: ARM Cortex-A9
+Display: 1024x768, 32-bit
+Logical game resolution: 320x240
+
+Frames rendered: 1092
+Average render time: 4.422 ms
+Minimum render time: 4.273 ms
+Maximum render time: 8.350 ms
+Theoretical rendering capacity: 226.14 FPS
+Observed gameplay FPS: 33.89
+Rectangle commands: 1061129
+Line commands: 5495
+Total graphics commands: 1066624
+
+FPGA measurements: Pending hardware verification
