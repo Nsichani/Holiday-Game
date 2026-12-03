@@ -35,8 +35,27 @@ The VM sends keyboard input over SSH and plays theme music. The DE10-Nano output
 
 [Full controls](docs/CONTROLS.md) · [Audio, recording, and setup](docs/THEME_MENU.md) · [Theme WAVs](assets/audio/)
 
-## FPGA engineering results
+## FPGA engineering results — physically verified
 
-The original three-theme checkpoint’s matched rectangle workload averaged **1.202 ms on CPU** and **12.970 ms on FPGA**. The CPU was **10.79× faster** in that experiment. The FPGA still produced correct pixels on the physical board. We measured the cost of single-pixel writes, MMIO polling, and buffered presentation separately.
+The optimized interrupt-driven renderer achieved **3.14× faster display-ready frame preparation** on the physical DE10-Nano, reducing median preparation latency by **68.1%**. The benchmark used identical deterministic scenes across four themes and four enemy counts, with 960 timed frames per target and backend.
 
-[Presentation findings](PRESENTATION_FINDINGS.md) · [Architecture and register map](presentation_assets/ARCHITECTURE.md) · [Raw data](presentation_assets/raw) · [Quartus reports](presentation_assets/reports)
+| Measured interval | CPU median | Optimized FPGA median | CPU time / FPGA time |
+|---|---:|---:|---:|
+| Logical RGB332 rasterization | 0.176 ms | 0.816 ms | 0.22× |
+| Display-ready frame preparation | 2.885 ms | 0.920 ms | **3.14×** |
+| Consecutive submissions with display backpressure | 2.878 ms | 16.648 ms | 0.17× |
+
+The FPGA won the display-ready preparation metric in all 16 workload groups. All 48 pixel-validation groups matched the CPU reference, and Linux recorded 3,168 hardware completion interrupts. The new architecture batches drawing commands, writes up to 16 logical pixels per cycle into on-chip block RAM, scales in hardware, and switches display banks at vertical blank.
+
+The display-ready measurement includes command construction, upload and interrupt completion; the prior page-flip wait is measured separately. This is not a claim of 3.14× gameplay FPS. Physical validation passed on the tested unit, but a −6.050 ns reset recovery timing violation remains open.
+
+The original three-theme polling accelerator remains a historical baseline: its separate matched rectangle workload averaged 1.202 ms on CPU and 12.970 ms on FPGA. The original demo recordings use that earlier architecture, not the optimized benchmark image.
+
+- [Final presentation findings](PRESENTATION_FINDINGS.md)
+- [Physical benchmark data and validation evidence](experiments/batch/physical/)
+- [Display-ready performance chart](presentation_assets/figures/batch_ready_latency.svg)
+- [Per-group benchmark statistics](presentation_assets/batch_frame_statistics.csv)
+- [Optimized architecture](presentation_assets/OPTIMIZED_ARCHITECTURE.md)
+- [Optimized source, build and deployment procedure](experiments/batch/README.md)
+- [Optimized Quartus reports](experiments/batch/quartus/)
+- [Historical architecture](presentation_assets/ARCHITECTURE.md) · [Historical raw data](presentation_assets/raw) · [Historical Quartus reports](presentation_assets/reports)
