@@ -12,6 +12,7 @@ static int model_submit(struct fpga_batch_client *client, int present);
 
 static uint8_t replay[240][320];
 static unsigned raster_cycles, commands;
+static int write_vectors;
 
 static int model_submit(struct fpga_batch_client *client, int present)
 {
@@ -30,12 +31,30 @@ static int model_submit(struct fpga_batch_client *client, int present)
             memset(&replay[y][left], color, right-left+1);
         raster_cycles += (bottom-top+1) * (right/16-left/16+1);
     }
+    if (write_vectors) {
+        FILE *stream = fopen("game-command-words.hex", "w");
+        FILE *pixels = fopen("game-reference-pixels.hex", "w");
+        if (!stream || !pixels) {
+            if (stream) fclose(stream);
+            if (pixels) fclose(pixels);
+            return 1;
+        }
+        for (unsigned i = 0; i < commands * 2; ++i)
+            fprintf(stream, "%08x\n", client->words[i]);
+        for (unsigned y = 0; y < 240; ++y)
+            for (unsigned x = 0; x < 320; ++x)
+                fprintf(pixels, "%02x\n", canvas[y][x]);
+        fclose(stream);
+        fclose(pixels);
+    }
     client->count = 0;
     return memcmp(replay, canvas, sizeof replay) != 0;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (argc > 2 || (argc == 2 && strcmp(argv[1], "--vectors"))) return 2;
+    int export_vectors = argc == 2;
     screen_x = 320; screen_y = 240;
     render_only = 1;
     fprintf(stderr, "Checking packed game commands against logical CPU pixels\n");
@@ -48,6 +67,7 @@ int main(void)
                 prepare_scene(enemies, frame);
                 drawScreen(80 + frame*2, 120, 1, 0);
                 use_batch = 1;
+                write_vectors = export_vectors && theme == HALLOWEEN && enemies == 8 && frame == 0;
                 prepare_scene(enemies, frame);
                 drawScreen(80 + frame*2, 120, 1, 0);
                 if (rect_failed) {
