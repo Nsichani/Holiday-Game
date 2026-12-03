@@ -116,6 +116,15 @@ for kind, title, label, name in (
                 [sweep[key, "cpu"]["mean_ms"] for key in keys],
                 [sweep[key, "fpga"]["mean_ms"] for key in keys], name)
 
+mmio = read(RAW / "mmio_read.csv")
+assert len(mmio) == 60 and len({r["status_bits"] for r in mmio}) == 1
+write(ROOT / "mmio_read_statistics.csv", [
+    dict(operation=kind, **{field.replace("_ms", "_ns"): value for field, value in
+                           summary([int(r[key])/int(r["reads"]) for r in mmio]).items()})
+    for kind, key in (("local volatile load", "host_memory_ns"),
+                      ("idle FPGA status read", "mmio_status_ns"))
+])
+
 matched = []
 for mode in ("cpu", "fpga"):
     rows = read(ROOT.parent / "results" / f"matched_rect_{mode}.csv")

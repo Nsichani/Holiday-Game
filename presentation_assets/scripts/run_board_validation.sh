@@ -15,6 +15,11 @@ ssh -o BatchMode=yes "$board" "cd '$stage' &&
     cat > presentation_assets/scripts/rectangle_sweep.c &&
     gcc -O2 -std=gnu99 presentation_assets/scripts/rectangle_sweep.c -o rectangle_sweep -lrt"     < "$project/presentation_assets/scripts/rectangle_sweep.c"
 
+ssh -o BatchMode=yes "$board" "cd '$stage' &&
+    cat > presentation_assets/scripts/mmio_read_probe.c &&
+    gcc -O2 -std=gnu99 presentation_assets/scripts/mmio_read_probe.c -o mmio_read_probe -lrt &&
+    ./mmio_read_probe" < "$project/presentation_assets/scripts/mmio_read_probe.c" > "$output/mmio_read.csv"
+
 python3 "$project/presentation_assets/scripts/instrument_game.py"     "$project/src/holiday_fb.c" "$output/game_instrumented.c"
 ssh -o BatchMode=yes "$board" "cd '$stage' &&
     cat > src/game_instrumented.c &&
