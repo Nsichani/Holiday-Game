@@ -1,0 +1,8 @@
+Framebuffer: 1024x768, 32 bpp, stride=4096
+Christmas Survival
+W A S D Q E Z C = move/aim, F = fire, X = exit
+No Enter needed
+
+Zombies eliminated: 1
+Game closed
+Connection to 192.168.7.1 closed.

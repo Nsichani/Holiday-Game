@@ -1,0 +1,35 @@
+Info: Quartus Prime Analysis & Synthesis was successful. 0 errors, 192 warnings
+    Info: Processing ended: Tue Dec  1 20:57:46 2026
+    Info: Elapsed time: 00:09:51
+Info: Quartus Prime Fitter was successful. 0 errors, 219 warnings
+    Info: Processing ended: Wed Dec  2 09:44:31 2026
+    Info: Elapsed time: 12:46:43
+Info: Quartus Prime Assembler was successful. 0 errors, 2 warnings
+    Info: Processing ended: Wed Dec  2 09:45:07 2026
+    Info: Elapsed time: 00:00:26
+Info (332146): Worst-case setup slack is 1.574
+Info (332146): Worst-case hold slack is 0.164
+Info (332146): Worst-case recovery slack is 3.040
+Info (332146): Worst-case removal slack is 0.562
+Info (332146): Worst-case minimum pulse width slack is 0.523
+Info (332146): Worst-case setup slack is 1.573
+Info (332146): Worst-case hold slack is 0.216
+Info (332146): Worst-case recovery slack is 3.130
+Info (332146): Worst-case removal slack is 0.590
+Info (332146): Worst-case minimum pulse width slack is 0.525
+Info (332146): Worst-case setup slack is 2.113
+Info (332146): Worst-case hold slack is 0.083
+Info (332146): Worst-case recovery slack is 3.731
+Info (332146): Worst-case removal slack is 0.259
+Info (332146): Worst-case minimum pulse width slack is 0.883
+Info (332146): Worst-case setup slack is 2.113
+Info (332146): Worst-case hold slack is 0.076
+Info (332146): Worst-case recovery slack is 3.843
+Info (332146): Worst-case removal slack is 0.221
+Info (332146): Worst-case minimum pulse width slack is 0.887
+Info: Quartus Prime Timing Analyzer was successful. 0 errors, 232 warnings
+    Info: Processing ended: Wed Dec  2 09:46:52 2026
+    Info: Elapsed time: 00:01:43
+Info: Quartus Prime Shell was successful. 0 errors, 645 warnings
+    Info: Processing ended: Wed Dec  2 09:46:54 2026
+    Info: Elapsed time: 12:59:14

@@ -1,0 +1,9 @@
+2184512 bytes read in 152 ms (13.7 MiB/s)
+crc32 for 01000000 ... 0121553f ==> bb6d8c72
+load_result=0
+ff232000: 47584631                               1FXG
+HDMI ERROR: reading I2C
+ff232024: 0000000b 00000008 00000000 00000000    ................
+3f001000: 0055aa33 0055aa33 0055aa33 0055aa33    3.U.3.U.3.U.3.U.
+3f000000: 0055aa33 0055aa33 0055aa33 0055aa33    3.U.3.U.3.U.3.U.
+[    0.288618] simple-framebuffer 3f000000.framebuffer: fb0: simplefb registered!

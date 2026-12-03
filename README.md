@@ -18,3 +18,5 @@ On the temporarily booted and initialized accelerator image, run `ENEB454_RENDER
 ## Measured results
 
 The matched rectangle workload averaged **1.202 ms on the CPU** and **12.970 ms on the FPGA**, including FPGA command submission and completion polling. Both renderers passed framebuffer readback for every sample. [Matched benchmark](results/matched_rect_summary.md) · [Gameplay runs](results/gameplay_smoke_summary.md)
+
+The [presentation findings](PRESENTATION_FINDINGS.md) summarize the complete board validation, workload scaling, gameplay measurements, and Quartus evidence. The [stable deployment guide](presentation_assets/DEPLOYMENT.md) documents the checkpoint and the repeatable temporary boot.

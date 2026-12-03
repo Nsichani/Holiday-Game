@@ -1,0 +1,10 @@
+4.1.33-ltsi-altera
+gcc (Linaro GCC 6.2-2016.11) 6.2.1 20161016
+root=/dev/mmcblk0p2 rootwait mem=0x3F000000 memmap=16M$0x3F000000 console=ttyS0,115200 modprobe.blacklist=fft_driver,altera_sysid
+model name	: ARMv7 Processor rev 0 (v7l)
+model name	: ARMv7 Processor rev 0 (v7l)
+Hardware	: Altera SOCFPGA
+Revision	: 0000
+4096
+1024,768
+State:	S (sleeping)

@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="692.64pt" height="394.488pt" viewBox="0 0 692.64 394.488" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.9, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 394.488
+L 692.64 394.488
+L 692.64 0
+L 0 0
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 37.188 172.8504
+L 150.462 172.8504
+Q 157.158 172.8504 157.158 166.1976
+L 157.158 109.0944
+Q 157.158 102.4416 150.462 102.4416
+L 37.188 102.4416
+Q 30.492 102.4416 30.492 109.0944
+L 30.492 166.1976
+Q 30.492 172.8504 37.188 172.8504
+z
+" clip-path="url(#p0443c93cb9)" style="fill: #ffffff; stroke: #267593; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 194.544 172.8504
+L 326.232 172.8504
+Q 332.928 172.8504 332.928 166.1976
+L 332.928 109.0944
+Q 332.928 102.4416 326.232 102.4416
+L 194.544 102.4416
+Q 187.848 102.4416 187.848 109.0944
+L 187.848 166.1976
+Q 187.848 172.8504 194.544 172.8504
+z
+" clip-path="url(#p0443c93cb9)" style="fill: #ffffff; stroke: #267593; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 373.104 172.8504
+L 493.632 172.8504
+Q 500.328 172.8504 500.328 166.1976
+L 500.328 109.0944
+Q 500.328 102.4416 493.632 102.4416
+L 373.104 102.4416
+Q 366.408 102.4416 366.408 109.0944
+L 366.408 166.1976
+Q 366.408 172.8504 373.104 172.8504
+z
+" clip-path="url(#p0443c93cb9)" style="fill: #ffffff; stroke: #d45c36; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 536.04 172.8504
+L 654.894 172.8504
+Q 661.59 172.8504 661.59 166.1976
+L 661.59 109.0944
+Q 661.59 102.4416 654.894 102.4416
+L 536.04 102.4416
+Q 529.344 102.4416 529.344 109.0944
+L 529.344 166.1976
+Q 529.344 172.8504 536.04 172.8504
+z
+" clip-path="url(#p0443c93cb9)" style="fill: #ffffff; stroke: #d45c36; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 373.104 301.4712
+L 493.632 301.4712
+Q 500.328 301.4712 500.328 294.8184
+L 500.328 237.7152
+Q 500.328 231.0624 493.632 231.0624
+L 373.104 231.0624
+Q 366.408 231.0624 366.408 237.7152
+L 366.408 294.8184
+Q 366.408 301.4712 373.104 301.4712
+z
+" clip-path="url(#p0443c93cb9)" style="fill: #ffffff; stroke: #d45c36; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 194.544 301.4712
+L 326.232 301.4712
+Q 332.928 301.4712 332.928 294.8184
+L 332.928 237.7152
+Q 332.928 231.0624 326.232 231.0624
+L 194.544 231.0624
+Q 187.848 231.0624 187.848 237.7152
+L 187.848 294.8184
+Q 187.848 301.4712 194.544 301.4712
+z
+" clip-path="url(#p0443c93cb9)" style="fill: #ffffff; stroke: #34796b; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 21px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #152937" x="25.47" y="30.924" transform="rotate(-0 25.47 30.924)">Rectangle accelerator state and handshake</text>
+   </g>
+   <g id="text_2">
+    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #152937" x="25.47" y="55.3176" transform="rotate(-0 25.47 55.3176)">The RTL uses busy/done flags and two counters to implement the state and raster traversal.</text>
+   </g>
+   <g id="text_3">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; fill: #152937" transform="translate(62.295391 133.895645)">Idle / DONE</text>
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; fill: #152937" transform="translate(28.734219 147.46698)">CPU programs registers</text>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; fill: #152937" transform="translate(211.024641 133.895645)">Start and validate</text>
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; fill: #152937" transform="translate(199.087922 147.46698)">base, size and bounds</text>
+   </g>
+   <g id="text_5">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; fill: #152937" transform="translate(418.718234 133.895645)">BUSY</text>
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; fill: #152937" transform="translate(376.386281 147.46698)">Present current pixel</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; fill: #152937" transform="translate(553.872391 133.895645)">Write accepted</text>
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; fill: #152937" transform="translate(535.401844 147.46698)">Increment pixel count</text>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; fill: #152937" transform="translate(381.943859 262.516445)">Advance x or wrap</text>
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; fill: #152937" transform="translate(388.326437 276.08778)">and increment y</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; fill: #152937" transform="translate(234.168469 262.516445)">Last pixel</text>
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; fill: #152937" transform="translate(203.781828 276.08778)">Clear busy, set done</text>
+   </g>
+   <g id="patch_8">
+    <path d="M 155.813473 137.9232
+Q 172.504852 137.9232 187.295573 137.9232
+" style="fill: none; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 183.295573 135.9232
+L 187.295573 137.9232
+L 183.295573 139.9232
+z
+" style="fill: #526774; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 331.576049 137.9232
+Q 349.666317 137.9232 365.855928 137.9232
+" style="fill: none; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 361.855928 135.9232
+L 365.855928 137.9232
+L 361.855928 139.9232
+z
+" style="fill: #526774; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="text_9">
+    <g id="patch_10">
+     <path d="M 338.249312 128.092775
+L 361.086687 128.092775
+L 361.086687 117.816025
+L 338.249312 117.816025
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #152937" x="349.668" y="125.38265" transform="rotate(-0 349.668 125.38265)">valid</text>
+   </g>
+   <g id="patch_11">
+    <path d="M 498.980953 137.9232
+Q 514.834445 137.9232 528.78728 137.9232
+" style="fill: none; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 524.78728 135.9232
+L 528.78728 137.9232
+L 524.78728 139.9232
+z
+" style="fill: #526774; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 593.142959 170.866366
+Q 545.802481 213.601074 499.872849 255.062197
+" style="fill: none; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 504.182172 253.866483
+L 499.872849 255.062197
+L 501.501871 250.89731
+z
+" style="fill: #526774; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 367.759951 266.544
+Q 349.669683 266.544 333.480072 266.544
+" style="fill: none; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 337.480072 268.544
+L 333.480072 266.544
+L 337.480072 264.544
+z
+" style="fill: #526774; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 432.81 232.389488
+Q 432.81 201.956284 432.81 173.423737
+" style="fill: none; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 430.81 177.423737
+L 432.81 173.423737
+L 434.81 177.423737
+z
+" style="fill: #526774; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="text_10">
+    <g id="patch_15">
+     <path d="M 406.432 209.589575
+L 459.188 209.589575
+L 459.188 199.312825
+L 406.432 199.312825
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #152937" x="432.81" y="206.87945" transform="rotate(-0 432.81 206.87945)">more pixels</text>
+   </g>
+   <g id="patch_16">
+    <path d="M 189.77452 265.131691
+Q 142.369464 218.032474 96.312718 172.272868
+" style="fill: none; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+    <path d="M 97.740654 176.51091
+L 96.312718 172.272868
+L 100.559913 173.673344
+z
+" style="fill: #526774; stroke: #526774; stroke-width: 1.7; stroke-linecap: round"/>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #152937" x="33.84" y="334.7352" transform="rotate(-0 33.84 334.7352)">While waitrequest is high, hold address and data and count busy cycles. Invalid parameters complete with zero writes.</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p0443c93cb9">
+   <rect x="11.52" y="11.52" width="669.6" height="371.448"/>
+  </clipPath>
+ </defs>
+</svg>

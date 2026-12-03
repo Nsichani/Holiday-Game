@@ -1,0 +1,45 @@
+corner,analysis,clock,slack_ns,tns_ns
+Slow 1100mV 100C,Setup,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,1.574,0.000
+Slow 1100mV 100C,Setup,altera_reserved_tck,8.885,0.000
+Slow 1100mV 100C,Hold,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,0.164,0.000
+Slow 1100mV 100C,Hold,altera_reserved_tck,0.335,0.000
+Slow 1100mV 100C,Recovery,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,3.040,0.000
+Slow 1100mV 100C,Recovery,altera_reserved_tck,14.429,0.000
+Slow 1100mV 100C,Removal,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,0.562,0.000
+Slow 1100mV 100C,Removal,altera_reserved_tck,1.191,0.000
+Slow 1100mV 100C,Minimum Pulse Width,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|pll_write_clk_dq_write_clk,0.523,0.000
+Slow 1100mV 100C,Minimum Pulse Width,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,0.540,0.000
+Slow 1100mV 100C,Minimum Pulse Width,altera_reserved_tck,15.382,0.000
+Slow 1100mV -40C,Setup,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,1.573,0.000
+Slow 1100mV -40C,Setup,altera_reserved_tck,9.342,0.000
+Slow 1100mV -40C,Hold,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,0.216,0.000
+Slow 1100mV -40C,Hold,altera_reserved_tck,0.356,0.000
+Slow 1100mV -40C,Recovery,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,3.130,0.000
+Slow 1100mV -40C,Recovery,altera_reserved_tck,14.632,0.000
+Slow 1100mV -40C,Removal,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,0.590,0.000
+Slow 1100mV -40C,Removal,altera_reserved_tck,1.088,0.000
+Slow 1100mV -40C,Minimum Pulse Width,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|pll_write_clk_dq_write_clk,0.525,0.000
+Slow 1100mV -40C,Minimum Pulse Width,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,0.546,0.000
+Slow 1100mV -40C,Minimum Pulse Width,altera_reserved_tck,15.407,0.000
+Fast 1100mV 100C,Setup,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,2.113,0.000
+Fast 1100mV 100C,Setup,altera_reserved_tck,12.476,0.000
+Fast 1100mV 100C,Hold,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,0.083,0.000
+Fast 1100mV 100C,Hold,altera_reserved_tck,0.104,0.000
+Fast 1100mV 100C,Recovery,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,3.731,0.000
+Fast 1100mV 100C,Recovery,altera_reserved_tck,15.945,0.000
+Fast 1100mV 100C,Removal,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,0.497,0.000
+Fast 1100mV 100C,Removal,altera_reserved_tck,0.502,0.000
+Fast 1100mV 100C,Minimum Pulse Width,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|pll_write_clk_dq_write_clk,0.883,0.000
+Fast 1100mV 100C,Minimum Pulse Width,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,0.891,0.000
+Fast 1100mV 100C,Minimum Pulse Width,altera_reserved_tck,15.336,0.000
+Fast 1100mV -40C,Setup,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,2.113,0.000
+Fast 1100mV -40C,Setup,altera_reserved_tck,13.361,0.000
+Fast 1100mV -40C,Hold,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,0.076,0.000
+Fast 1100mV -40C,Hold,altera_reserved_tck,0.084,0.000
+Fast 1100mV -40C,Recovery,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,3.843,0.000
+Fast 1100mV -40C,Recovery,altera_reserved_tck,16.182,0.000
+Fast 1100mV -40C,Removal,altera_reserved_tck,0.400,0.000
+Fast 1100mV -40C,Removal,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,0.463,0.000
+Fast 1100mV -40C,Minimum Pulse Width,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|pll_write_clk_dq_write_clk,0.887,0.000
+Fast 1100mV -40C,Minimum Pulse Width,soc_system:u0|soc_system_hps_0:hps_0|soc_system_hps_0_hps_io:hps_io|soc_system_hps_0_hps_io_border:border|hps_sdram:hps_sdram_inst|hps_sdram_pll:pll|afi_clk_write_clk,0.895,0.000
+Fast 1100mV -40C,Minimum Pulse Width,altera_reserved_tck,15.367,0.000
