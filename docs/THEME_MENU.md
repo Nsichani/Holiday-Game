@@ -1,5 +1,7 @@
 # Four-theme demo
 
+For first boot and packing up, see the [lab checklist](LAB_CHECKLIST.md).
+
 From the Ubuntu VM, with the board connected over SSH:
 
 ```sh

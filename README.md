@@ -19,9 +19,12 @@ A keyboard-controlled survival game for the Terasic DE10-Nano. Choose Halloween,
 
 ## Play on the DE10-Nano
 
+[Lab quick-start, recording, and shutdown checklist](docs/LAB_CHECKLIST.md)
+
 On the project’s Ubuntu VM, open **Holiday Survival (CPU)** or **Holiday Survival (FPGA)** on the desktop. You can also launch from this checkout:
 
 ```sh
+cd ~/ENEB454_Final/github-main
 python3 tools/play_survival.py cpu
 python3 tools/play_survival.py fpga
 ```
