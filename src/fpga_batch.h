@@ -96,9 +96,13 @@ static int batch_push(struct fpga_batch_client *batch, unsigned left, unsigned t
 static int batch_submit(struct fpga_batch_client *batch, int present)
 {
     if (!batch->count) return -1;
-    /* O_SYNC maps reserved, non-kernel DDR without normal cache writeback. */
+    /* Finish non-cacheable or write-combined DDR stores before the FPGA doorbell. */
     memcpy(batch->upload, batch->words, batch->count * 8);
+#if defined(__arm__)
+    __asm__ volatile("dsb sy" ::: "memory");
+#else
     __sync_synchronize();
+#endif
     batch->regs[BATCH_COUNT] = batch->count;
     batch->regs[BATCH_STATUS] = present ? 3 : 1;
     batch->count = 0;
