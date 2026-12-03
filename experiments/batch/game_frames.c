@@ -1,4 +1,5 @@
 // Measures the shared production draw path with deterministic game scenes.
+#define ENEB454_BATCH_METRICS
 #define main holiday_interactive
 #include "../../src/holiday_fb.c"
 #undef main
@@ -62,7 +63,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "Could not open the batch renderer\n");
         return 1;
     }
-    printf("backend,target,theme,enemies,sample,wall_ns,cpu_ns,cycles,pixels,irq_events,prior_flip_wait_ns\n");
+    printf("backend,target,theme,enemies,sample,wall_ns,cpu_ns,cycles,pixels,irq_events,prior_flip_wait_ns,upload_ns,completion_wait_ns\n");
     for (int which = 0; which < THEME_COUNT; ++which) {
         theme = which;
         for (unsigned enemies = 0; enemies <= 24; enemies += 8) {
@@ -87,9 +88,10 @@ int main(int argc, char **argv)
                 if (sample >= 0) {
                     uint32_t cycles = batch_mode ? batch.regs[BATCH_CYCLES] : 0;
                     uint32_t pixels = batch_mode ? batch.regs[BATCH_PIXELS] : 0;
-                    printf("%s,%s,%s,%u,%d,%" PRIu64 ",%" PRIu64 ",%" PRIu32 ",%" PRIu32 ",%u,%" PRIu64 "\n",
+                    printf("%s,%s,%s,%u,%d,%" PRIu64 ",%" PRIu64 ",%" PRIu32 ",%" PRIu32 ",%u,%" PRIu64 ",%" PRIu64 ",%" PRIu64 "\n",
                            argv[1], argv[2], themes[theme].key, enemies, sample, wall, cpu,
-                           cycles, pixels, batch.events-events, prior_wait);
+                           cycles, pixels, batch.events-events, prior_wait,
+                           batch.upload_ns, batch.completion_wait_ns);
                 }
             }
         }

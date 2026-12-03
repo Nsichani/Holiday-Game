@@ -17,6 +17,9 @@ struct fpga_batch_client {
     uint32_t *upload;
     int irq;
     unsigned count, events;
+#ifdef ENEB454_BATCH_METRICS
+    uint64_t upload_ns, completion_wait_ns;
+#endif
     uint32_t words[BATCH_LIMIT * 2];
 };
 
@@ -96,6 +99,9 @@ static int batch_push(struct fpga_batch_client *batch, unsigned left, unsigned t
 static int batch_submit(struct fpga_batch_client *batch, int present)
 {
     if (!batch->count) return -1;
+#ifdef ENEB454_BATCH_METRICS
+    uint64_t submit_start = rect_now_ns();
+#endif
     /* Finish non-cacheable or write-combined DDR stores before the FPGA doorbell. */
     memcpy(batch->upload, batch->words, batch->count * 8);
 #if defined(__arm__)
@@ -105,6 +111,10 @@ static int batch_submit(struct fpga_batch_client *batch, int present)
 #endif
     batch->regs[BATCH_COUNT] = batch->count;
     batch->regs[BATCH_STATUS] = present ? 3 : 1;
+#ifdef ENEB454_BATCH_METRICS
+    uint64_t submitted = rect_now_ns();
+    batch->upload_ns = submitted - submit_start;
+#endif
     batch->count = 0;
 
     struct pollfd irq = {.fd = batch->irq, .events = POLLIN};
@@ -119,6 +129,9 @@ static int batch_submit(struct fpga_batch_client *batch, int present)
         if (read(batch->irq, &events, sizeof events) != sizeof events || events != 1)
             return -1;
         batch->events += events;
+#ifdef ENEB454_BATCH_METRICS
+        batch->completion_wait_ns = rect_now_ns() - submitted;
+#endif
         return (batch->regs[BATCH_STATUS] & 0x0a) ? -1 : 0;
     }
 }

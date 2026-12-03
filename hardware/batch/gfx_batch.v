@@ -74,19 +74,39 @@ module gfx_batch (
     assign dma_addr = COMMAND_BASE + {16'b0,byte_offset};
     assign dma_read = state == ISSUE_LOW || state == ISSUE_HIGH;
 
+    wire [15:0] write_mask;
+    wire draw_clock = clk;
+    wire scan_clock = video_clk;
     genvar lane;
     generate for (lane=0;lane<16;lane=lane+1) begin: lanes
-        (* ramstyle = "M10K, no_rw_check" *) reg [7:0] mem [0:9599];
-        reg [7:0] inspected, scan;
-        always @(posedge clk) begin
-            if (writing && lane >= span_begin && lane <= span_end)
-                mem[write_address] <= color;
-            inspected <= mem[write_address];
-        end
-        always @(posedge video_clk) scan <= mem[read_address];
-        assign scan_data[lane*8 +: 8] = scan;
-        assign inspect_data[lane*8 +: 8] = inspected;
+        assign write_mask[lane] = lane >= span_begin && lane <= span_end;
     end endgenerate
+
+    // Port A draws and reads back completed pixels. Port B scans the front
+    // bank on the video clock. Byte enables keep edge spans pixel-exact.
+    altsyncram #(
+        .intended_device_family("Cyclone V"), .ram_block_type("M10K"),
+        .operation_mode("BIDIR_DUAL_PORT"),
+        .width_a(128), .widthad_a(14), .numwords_a(9600),
+        .width_b(128), .widthad_b(14), .numwords_b(9600),
+        .width_byteena_a(16), .byte_size(8),
+        .address_reg_b("CLOCK1"),
+        .outdata_reg_a("UNREGISTERED"), .outdata_reg_b("UNREGISTERED"),
+        .read_during_write_mode_port_a("DONT_CARE"),
+        .read_during_write_mode_mixed_ports("DONT_CARE")
+    ) frame_memory (
+        .clock0(draw_clock), .clock1(scan_clock),
+        .address_a(write_address), .address_b(read_address),
+        .data_a({16{color}}), .data_b(128'b0),
+        .wren_a(writing), .wren_b(1'b0),
+        .byteena_a(write_mask), .byteena_b(1'b1),
+        .rden_a(1'b1), .rden_b(1'b1),
+        .clocken0(1'b1), .clocken1(1'b1),
+        .clocken2(1'b1), .clocken3(1'b1),
+        .aclr0(1'b0), .aclr1(1'b0),
+        .addressstall_a(1'b0), .addressstall_b(1'b0),
+        .q_a(inspect_data), .q_b(scan_data)
+    );
 
     always @* begin
         case (reg_addr)

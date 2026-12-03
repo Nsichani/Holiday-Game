@@ -31,7 +31,10 @@ The kernel source revision `b84195c056ee943efa9eff2767b09dd266a451d1` is the Lin
 The focused Icarus testbench passed DDR waitrequest, response latency, ordered partially covered spans, bounded addresses, oversized command-count rejection, bank flip, scaler output and level IRQ acknowledgment. Run it from the repo root:
 
 ```sh
-iverilog -g2012 -s tb_gfx_batch -o /tmp/gfx-batch-tb hardware/batch/gfx_batch.v hardware/batch/tb_gfx_batch.v
+# Set QUARTUS_ROOTDIR to the Quartus installation's quartus directory.
+iverilog -g2012 -s tb_gfx_batch -o /tmp/gfx-batch-tb \
+  "$QUARTUS_ROOTDIR/eda/sim_lib/altera_mf.v" \
+  hardware/batch/gfx_batch.v hardware/batch/tb_gfx_batch.v
 vvp /tmp/gfx-batch-tb
 ```
 
@@ -58,4 +61,6 @@ flowchart LR
 
 The offscreen `model_game_frames.c` harness exercises the production command packer on 192 deterministic scenes and decodes the packed stream in software. Every decoded frame matched the CPU logical pixels. [Scene model CSV](model_game_only.csv) records the exact command and span counts produced by those scenes, with modeled cycles for assumed DDR read latency. The scenes generated 327–1713 commands. With assumed 8–32 cycles per DDR word, the modeled median fabric time was 0.396–0.968 ms. The host transfer, IRQ and display timings still need physical measurements.
 
-For full-scene RTL validation, compile `model_game_frames.c` and run it with `--vectors` to export the actual packed commands and CPU pixels. From the directory containing its two hex files, run `tb_game_frame.v` with Icarus and pass `+commands=N` where N is half the word-file line count. One tested Halloween scene issued 1,089 commands and completed in 45,824 simulated fabric cycles with modeled DDR latency. All 76,800 pixels matched the reference through the RTL's BRAM read port. That is a simulation result, with no physical bandwidth, IRQ delivery or display latency measurement.
+The framebuffer explicitly instantiates a dual-clock M10K memory with sixteen 8-bit write enables. This gives Quartus a direct RAM mapping and lets the testbench exercise the vendor memory model. On the 15 GiB tutorial VM, set `NUM_PARALLEL_PROCESSORS` to 2 in the isolated candidate QSF to limit build concurrency.
+
+For full-scene RTL validation, compile `model_game_frames.c` and run it with `--vectors` to export the actual packed commands and CPU pixels. From the directory containing its two hex files, run `tb_game_frame.v` with Icarus and the same Quartus simulation library, and pass `+commands=N` where N is half the word-file line count. One tested Halloween scene issued 1,089 commands and completed in 45,824 simulated fabric cycles with modeled DDR latency. All 76,800 pixels matched the reference through the RTL's BRAM read port. That is a simulation result, with no physical bandwidth, IRQ delivery or display latency measurement.
