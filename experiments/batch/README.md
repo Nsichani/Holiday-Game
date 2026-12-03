@@ -49,6 +49,10 @@ Across all 112 matched scenes, the CPU medians were 0.174 ms for logical renderi
 
 [Full CPU preflight data](preflight/) contains 960 samples per target. The [full FPGA scene model](model_game_only.csv) contains 192 scenes, including frames 0–4 that have no timed CPU sample. The separate archived RTL replay matched all 76,800 pixels in 45,824 simulated cycles (0.916 ms at 50 MHz) for Halloween with eight enemies, fixture frame 0.
 
+### What-if comparison for display-ready frames
+
+If a future board run measures **2.000 ms** median display-ready FPGA time on the matched workload, the measured **2.913 ms** CPU median would imply a **1.46× speedup** and **31.3% lower latency**. The 2.000 ms figure is an illustrative target. It represents the full FPGA frame preparation interval, including command construction, upload, and interrupt completion. The break-even point is 2.913 ms overall. For any individual benchmark group, its measured CPU display-ready median in the table above is the corresponding break-even point.
+
 The kernel source revision `b84195c056ee943efa9eff2767b09dd266a451d1` is the Linux source listed by the original [Intel DE10-Nano release](https://github.com/intel/meta-de10-nano). The course Hot Swap tutorial and final manual were not available in the VM or public search results.
 
 ## Candidate validation status
