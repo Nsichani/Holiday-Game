@@ -290,11 +290,106 @@ void line(int x1, int y1, int x2, int y2, int color)
     if (graphics_metrics) ++graphics_line_calls;
 }
 
-static int theme;
+enum Theme { HALLOWEEN, CHRISTMAS, SPACE, DR_WU, THEME_COUNT };
+
+static const struct ThemeStyle {
+    const char *key, *name, *loadout;
+    int accent, panel;
+} themes[THEME_COUNT] = {
+    [HALLOWEEN] = {"halloween", "HALLOWEEN", "PUMPKINS", 0xF0, 0x41},
+    [CHRISTMAS] = {"christmas", "CHRISTMAS", "PRESENTS", 0xBE, 0x08},
+    [SPACE] = {"space", "SPACE", "LASERS", 0x1F, 0x02},
+    [DR_WU] = {"dr-wu", "DR. WU", "FPGA BOARDS", 0xFC, 0x05},
+};
+
+static enum Theme theme;
+static const char *speech;
+static long speech_until;
+
+static void drawGift(int x, int y)
+{
+    box(x-4,y-3,x+4,y+4,0xE0);
+    box(x-5,y-4,x+5,y-2,0xE4);
+    box(x-1,y-4,x+1,y+4,0xFC);
+    box(x-3,y-6,x-1,y-5,0xFC);
+    box(x+1,y-6,x+3,y-5,0xFC);
+}
+
+static void drawBoard(int x, int y)
+{
+    box(x-5,y-4,x+5,y+4,0x0C);
+    box(x-4,y-3,x+4,y+2,0x18);
+    box(x-2,y-2,x+1,y+1,0x00);
+    box(x+3,y-2,x+5,y+1,0xB6);
+    box(x-4,y+3,x+3,y+4,0xF8);
+    box(x-4,y-3,x-3,y-2,0xBE);
+}
+
+static void drawPumpkin(int x, int y)
+{
+    box(x-3,y-3,x+3,y+3,0xF0);
+    box(x-4,y-2,x+4,y+2,0xE8);
+    box(x,y-5,x+1,y-4,0x18);
+    box(x-2,y-1,x-1,y,0xFC);
+    box(x+1,y-1,x+2,y,0xFC);
+    box(x-1,y+2,x+1,y+2,0x40);
+}
+
+static void drawWu(int x, int y, int direction)
+{
+    box(x-7,y+12,x-2,y+18,0);
+    box(x+2,y+12,x+7,y+18,0);
+    /* Olive blazer and slate shirt from the classroom reference. */
+    box(x-11,y-1,x+11,y+13,0x6D);
+    box(x-8,y-3,x+8,y+12,0x91);
+    box(x-4,y-3,x+4,y+12,0x4A);
+    box(x-1,y-2,x+1,y+9,0x29);
+    box(x-7,y-2,x-5,y+3,0xB6);
+    box(x+5,y-2,x+7,y+3,0xB6);
+    box(x-7,y+8,x-5,y+8,0x6D);
+    box(x,y+4,x,y+4,0x92);
+    box(x-7,y-18,x+7,y-4,0xF2);
+    box(x-8,y-14,x+8,y-8,0xD1);
+    box(x-6,y-16,x+6,y-5,0xF2);
+    box(x-7,y-19,x+6,y-16,0);
+    box(x-5,y-21,x+4,y-19,0);
+    box(x-2,y-22,x+2,y-21,0);
+    box(x-4,y-20,x+3,y-20,0x24);
+    box(x-8,y-18,x-7,y-13,0);
+    box(x+6,y-18,x+7,y-13,0);
+    box(x-7,y-13,x+7,y-12,0x49);
+    box(x-6,y-12,x-2,y-9,0x01);
+    box(x+2,y-12,x+6,y-9,0x01);
+    box(x-5,y-11,x-3,y-10,0xDA);
+    box(x+3,y-11,x+5,y-10,0xDA);
+    box(x-2,y-6,x+2,y-6,0xA4);
+    int hand = x + (direction < 0 ? -12 : 12);
+    box(hand-5,y+5,hand+5,y+13,0xA4);
+    drawBoard(hand,y+4);
+}
+
+static void drawLab(void)
+{
+    box(0,0,319,239,0x26);
+    box(0,18,319,76,0x49);
+    box(62,25,256,63,0x01);
+    box(67,30,251,58,0x09);
+    for (int x=17; x<319; x+=72) {
+        box(x,83,x+49,91,0x92);
+        box(x+4,92,x+7,108,0x48);
+        box(x+42,92,x+45,108,0x48);
+        drawBoard(x+24,78);
+    }
+    for (int y=113; y<240; y+=25) {
+        box(0,y,319,y,0x49);
+        for (int x=9; x<320; x+=38) box(x,y+8,x+1,y+9,0x4E);
+    }
+}
 void drawBackground(void)
 {
     int row, col, sx, sy, x1, x2, y2, color;
-    if (theme == 1) {
+    if (theme == DR_WU) { drawLab(); return; }
+    if (theme == CHRISTMAS) {
         box(0,0,319,239,0xDB);
         for (row=24; row<240; row+=15)
             for (col=4; col<320; col+=21) {
@@ -309,7 +404,7 @@ void drawBackground(void)
         }
         return;
     }
-    if (theme == 2) {
+    if (theme == SPACE) {
         box(0,0,319,239,0x01);
         for (row=23; row<240; row+=13)
             for (col=3; col<320; col+=29) {
@@ -411,15 +506,16 @@ void drawGun(int x, int y, int dx, int dy)
 
 void drawPlayer(int x, int y, int dx, int dy)
 {
-    if (theme) {
+    if (theme == DR_WU) { drawWu(x,y,dx); return; }
+    if (theme != HALLOWEEN) {
         box(x-7,y+12,x-2,y+18,0x00);
         box(x+2,y+12,x+7,y+18,0x00);
-        box(x-11,y,x+11,y+10,theme==1?0xE0:0x92);
-        box(x-8,y-2,x+8,y+13,theme==1?0xE0:0xFF);
+        box(x-11,y,x+11,y+10,theme==CHRISTMAS?0xE0:0x92);
+        box(x-8,y-2,x+8,y+13,theme==CHRISTMAS?0xE0:0xFF);
         box(x-7,y+8,x+7,y+10,0x00);
         box(x-2,y+8,x+2,y+10,0xFC);
-        box(x-7,y-16,x+7,y-3,theme==1?0xF1:0xB6);
-        if (theme==1) {
+        box(x-7,y-16,x+7,y-3,theme==CHRISTMAS?0xF1:0xB6);
+        if (theme==CHRISTMAS) {
             box(x-8,y-17,x+8,y-14,0xFF);
             box(x-6,y-22,x+5,y-17,0xE0);
             box(x+5,y-23,x+8,y-20,0xFF);
@@ -431,7 +527,13 @@ void drawPlayer(int x, int y, int dx, int dy)
             line(x-4,y-12,x+3,y-12,0x1F);
             box(x-11,y+2,x-8,y+9,0x1F);
         }
-        drawGun(x,y,dx,dy);
+        if (theme == CHRISTMAS) {
+            int hand = x + (dx < 0 ? -13 : 13);
+            box(hand-5,y+3,hand+5,y+13,0x88);
+            drawGift(hand,y+4);
+        } else {
+            drawGun(x,y,dx,dy);
+        }
         return;
     }
     box(x - 7, y + 14, x - 2, y + 18, 0x00);
@@ -463,13 +565,25 @@ void drawPlayer(int x, int y, int dx, int dy)
     box(x + 3, y - 11, x + 4, y - 10, 0x00);
     box(x, y - 9, x, y - 8, 0xD1);
     line(x - 2, y - 6, x + 2, y - 6, 0x00);
-    drawGun(x, y, dx, dy);
+    drawPumpkin(x + (dx < 0 ? -13 : 13), y + 6);
     if (dx == 0 && dy == 1) box(x - 8, y + 7, x - 8, y + 9, 0xF1);
 }
 
 void drawZombie(int x, int y)
 {
-    if (theme == 1) {
+    if (theme == DR_WU) {
+        box(x-7,y+6,x-3,y+16,0x49);
+        box(x+3,y+6,x+7,y+16,0x49);
+        box(x-10,y-11,x+10,y+8,0x92);
+        box(x-8,y-9,x+8,y,0x01);
+        box(x-5,y-6,x-3,y-4,0xE4);
+        box(x+3,y-6,x+5,y-4,0xE4);
+        box(x-3,y+3,x+3,y+5,0x1C);
+        box(x,y-16,x,y-11,0xB6);
+        box(x-1,y-17,x+1,y-16,0xFC);
+        return;
+    }
+    if (theme == CHRISTMAS) {
         box(x-10,y+3,x+10,y+17,0xFF);
         box(x-12,y+6,x+12,y+14,0xFF);
         box(x-7,y-14,x+7,y+2,0xFF);
@@ -483,7 +597,7 @@ void drawZombie(int x, int y)
         box(x,y+11,x+1,y+12,0);
         return;
     }
-    if (theme == 2) {
+    if (theme == SPACE) {
         box(x-8,y+8,x-2,y+17,0xA3);
         box(x+2,y+8,x+8,y+17,0xA3);
         box(x-10,y-1,x+10,y+11,0xA3);
@@ -534,51 +648,78 @@ void drawZombie(int x, int y)
     box(x + 4, y - 5, x + 4, y - 3, 0x6C);
 }
 
-/* Small 5x7 pixel font. */
-void drawLetter(int x, int y, char letter)
+/* Each glyph row packs five pixels. Draw adjacent pixels in one rectangle. */
+static const unsigned char glyphs['Z' - ' ' + 1][7] = {
+    ['!' - ' '] = {0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04},
+    ['.' - ' '] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0x06},
+    ['/' - ' '] = {0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10},
+    ['0' - ' '] = {0x0e, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0e},
+    ['1' - ' '] = {0x04, 0x0c, 0x04, 0x04, 0x04, 0x04, 0x0e},
+    ['2' - ' '] = {0x0e, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1f},
+    ['3' - ' '] = {0x1e, 0x01, 0x01, 0x0e, 0x01, 0x01, 0x1e},
+    ['4' - ' '] = {0x02, 0x06, 0x0a, 0x12, 0x1f, 0x02, 0x02},
+    ['5' - ' '] = {0x1f, 0x10, 0x10, 0x1e, 0x01, 0x01, 0x1e},
+    ['6' - ' '] = {0x0e, 0x10, 0x10, 0x1e, 0x11, 0x11, 0x0e},
+    ['7' - ' '] = {0x1f, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08},
+    ['8' - ' '] = {0x0e, 0x11, 0x11, 0x0e, 0x11, 0x11, 0x0e},
+    ['9' - ' '] = {0x0e, 0x11, 0x11, 0x0f, 0x01, 0x01, 0x0e},
+    ['=' - ' '] = {0x00, 0x00, 0x1f, 0x00, 0x1f, 0x00, 0x00},
+    ['?' - ' '] = {0x0e, 0x11, 0x01, 0x06, 0x04, 0x00, 0x04},
+    ['A' - ' '] = {0x0e, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11},
+    ['B' - ' '] = {0x1e, 0x11, 0x11, 0x1e, 0x11, 0x11, 0x1e},
+    ['C' - ' '] = {0x0f, 0x10, 0x10, 0x10, 0x10, 0x10, 0x0f},
+    ['D' - ' '] = {0x1e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1e},
+    ['E' - ' '] = {0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x1f},
+    ['F' - ' '] = {0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x10},
+    ['G' - ' '] = {0x0f, 0x10, 0x10, 0x17, 0x11, 0x11, 0x0e},
+    ['H' - ' '] = {0x11, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11},
+    ['I' - ' '] = {0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x1f},
+    ['J' - ' '] = {0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0c},
+    ['K' - ' '] = {0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11},
+    ['L' - ' '] = {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f},
+    ['M' - ' '] = {0x11, 0x1b, 0x15, 0x15, 0x11, 0x11, 0x11},
+    ['N' - ' '] = {0x11, 0x19, 0x15, 0x15, 0x13, 0x11, 0x11},
+    ['O' - ' '] = {0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e},
+    ['P' - ' '] = {0x1e, 0x11, 0x11, 0x1e, 0x10, 0x10, 0x10},
+    ['Q' - ' '] = {0x0e, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0d},
+    ['R' - ' '] = {0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11},
+    ['S' - ' '] = {0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e},
+    ['T' - ' '] = {0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04},
+    ['U' - ' '] = {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e},
+    ['V' - ' '] = {0x11, 0x11, 0x11, 0x11, 0x11, 0x0a, 0x04},
+    ['W' - ' '] = {0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0a},
+    ['X' - ' '] = {0x11, 0x11, 0x0a, 0x04, 0x0a, 0x11, 0x11},
+    ['Y' - ' '] = {0x11, 0x11, 0x0a, 0x04, 0x04, 0x04, 0x04},
+    ['Z' - ' '] = {0x1f, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1f},
+};
+
+static void textStyled(int x, int y, const char *message, int size, int color)
 {
-    const char *shape[7];
-    int r, c;
-    switch (letter) {
-    case 'A': shape[0]="01110";shape[1]="10001";shape[2]="10001";shape[3]="11111";shape[4]="10001";shape[5]="10001";shape[6]="10001";break;
-    case 'M': shape[0]="10001";shape[1]="11011";shape[2]="10101";shape[3]="10101";shape[4]="10001";shape[5]="10001";shape[6]="10001";break;
-    case 'O': shape[0]="01110";shape[1]="10001";shape[2]="10001";shape[3]="10001";shape[4]="10001";shape[5]="10001";shape[6]="01110";break;
-    case 'R': shape[0]="11110";shape[1]="10001";shape[2]="10001";shape[3]="11110";shape[4]="10100";shape[5]="10010";shape[6]="10001";break;
-    case 'E': shape[0]="11111";shape[1]="10000";shape[2]="10000";shape[3]="11110";shape[4]="10000";shape[5]="10000";shape[6]="11111";break;
-    case 'L': shape[0]="10000";shape[1]="10000";shape[2]="10000";shape[3]="10000";shape[4]="10000";shape[5]="10000";shape[6]="11111";break;
-    case 'D': shape[0]="11110";shape[1]="10001";shape[2]="10001";shape[3]="10001";shape[4]="10001";shape[5]="10001";shape[6]="11110";break;
-    case 'I': shape[0]="11111";shape[1]="00100";shape[2]="00100";shape[3]="00100";shape[4]="00100";shape[5]="00100";shape[6]="11111";break;
-    case 'N': shape[0]="10001";shape[1]="11001";shape[2]="10101";shape[3]="10101";shape[4]="10011";shape[5]="10001";shape[6]="10001";break;
-    case 'G': shape[0]="01111";shape[1]="10000";shape[2]="10000";shape[3]="10111";shape[4]="10001";shape[5]="10001";shape[6]="01110";break;
-    case 'K': shape[0]="10001";shape[1]="10010";shape[2]="10100";shape[3]="11000";shape[4]="10100";shape[5]="10010";shape[6]="10001";break;
-    case 'S': shape[0]="01111";shape[1]="10000";shape[2]="10000";shape[3]="01110";shape[4]="00001";shape[5]="00001";shape[6]="11110";break;
-    case 'V': shape[0]="10001";shape[1]="10001";shape[2]="10001";shape[3]="10001";shape[4]="10001";shape[5]="01010";shape[6]="00100";break;
-    case 'T': shape[0]="11111";shape[1]="00100";shape[2]="00100";shape[3]="00100";shape[4]="00100";shape[5]="00100";shape[6]="00100";break;
-    case 'Y': shape[0]="10001";shape[1]="10001";shape[2]="01010";shape[3]="00100";shape[4]="00100";shape[5]="00100";shape[6]="00100";break;
-    case 'X': shape[0]="10001";shape[1]="10001";shape[2]="01010";shape[3]="00100";shape[4]="01010";shape[5]="10001";shape[6]="10001";break;
-    case '0': shape[0]="01110";shape[1]="10001";shape[2]="10011";shape[3]="10101";shape[4]="11001";shape[5]="10001";shape[6]="01110";break;
-    case '1': shape[0]="00100";shape[1]="01100";shape[2]="00100";shape[3]="00100";shape[4]="00100";shape[5]="00100";shape[6]="01110";break;
-    case '2': shape[0]="01110";shape[1]="10001";shape[2]="00001";shape[3]="00010";shape[4]="00100";shape[5]="01000";shape[6]="11111";break;
-    case '3': shape[0]="11110";shape[1]="00001";shape[2]="00001";shape[3]="01110";shape[4]="00001";shape[5]="00001";shape[6]="11110";break;
-    case '4': shape[0]="00010";shape[1]="00110";shape[2]="01010";shape[3]="10010";shape[4]="11111";shape[5]="00010";shape[6]="00010";break;
-    case '5': shape[0]="11111";shape[1]="10000";shape[2]="10000";shape[3]="11110";shape[4]="00001";shape[5]="00001";shape[6]="11110";break;
-    case '6': shape[0]="01110";shape[1]="10000";shape[2]="10000";shape[3]="11110";shape[4]="10001";shape[5]="10001";shape[6]="01110";break;
-    case '7': shape[0]="11111";shape[1]="00001";shape[2]="00010";shape[3]="00100";shape[4]="01000";shape[5]="01000";shape[6]="01000";break;
-    case '8': shape[0]="01110";shape[1]="10001";shape[2]="10001";shape[3]="01110";shape[4]="10001";shape[5]="10001";shape[6]="01110";break;
-    case '9': shape[0]="01110";shape[1]="10001";shape[2]="10001";shape[3]="01111";shape[4]="00001";shape[5]="00001";shape[6]="01110";break;
-    default: return; /* Spaces */
-    }
-    for (r = 0; r < 7; r++) {
-        for (c = 0; c < 5; c++) {
-            if (shape[r][c] == '1') box(x + c, y + r, x + c, y + r, 0xFF);
+    for (; *message; ++message, x += 6 * size) {
+        unsigned char ch = (unsigned char)toupper((unsigned char)*message);
+        if (ch < ' ' || ch > 'Z') continue;
+        for (int row = 0; row < 7; ++row) {
+            unsigned pixels = glyphs[ch - ' '][row];
+            for (int start = 0, end; start < 5; start = end) {
+                end = start + 1;
+                if (!(pixels & (16u >> start))) continue;
+                while (end < 5 && (pixels & (16u >> end))) ++end;
+                box(x + start*size, y + row*size, x + end*size - 1,
+                    y + (row+1)*size - 1, color);
+            }
         }
     }
 }
 
 void drawText(int x, int y, const char *message)
 {
-    int i;
-    for (i = 0; message[i]; i++) drawLetter(x + i * 6, y, message[i]);
+    textStyled(x, y, message, 1, 0xFF);
+}
+
+static void centeredText(int y, const char *message, int size, int color)
+{
+    int width = ((int)strlen(message) * 6 - 1) * size;
+    textStyled((320-width)/2,y,message,size,color);
 }
 
 void drawHearts(void)
@@ -604,16 +745,17 @@ void drawAmmo(void)
     drawText(5, 5, "KILLS");
     sprintf(count, "%d", kills);
     drawText(39, 5, count);
-    drawText((screen_x - 24) / 2, 2, "AMMO");
+    centeredText(2, themes[theme].loadout, 1, 0xFF);
     start = (screen_x - 107) / 2;
     for (i = 0; i < MAGAZINE_SIZE; i++) {
-        color = (i < ammo) ? 0xFC : 0x49;
+        color = (i < ammo) ? themes[theme].accent : 0x49;
         box(start + i * 9, 11, start + i * 9 + 6, 15, color);
     }
     drawHearts();
+    box(0,17,319,17,themes[theme].accent);
     if (reloading && ((getTime() - reload_start) / 250) % 2 == 0) {
         box(130, 1, 190, 9, 0x00);
-        drawText((screen_x - 54) / 2, 2, "RELOADING");
+        centeredText(2, "RELOADING", 1, 0xFF);
     }
 }
 
@@ -624,7 +766,11 @@ void addBullet(int x, int y, int dx, int dy)
     for (i = 0; i < MAX_BULLETS; i++) if (!bullet_alive[i]) break;
     if (i == MAX_BULLETS) return;
 
-    if (dx == 1 && dy == 0) { bx[i] = x + 28; by[i] = y + 5; }
+    if (theme != SPACE) {
+        bx[i] = x + dx * 15;
+        by[i] = y + 5 + dy * 15;
+    }
+    else if (dx == 1 && dy == 0) { bx[i] = x + 28; by[i] = y + 5; }
     else if (dx == -1 && dy == 0) { bx[i] = x - 29; by[i] = y + 5; }
     else if (dx == 0 && dy == -1) { bx[i] = x + 13; by[i] = y - 11; }
     else if (dx == 0 && dy == 1) { bx[i] = x - 14; by[i] = y + 22; }
@@ -654,6 +800,14 @@ void moveBullets(void)
                     bx[i] + 1 >= zx[j] - 12 && bx[i] <= zx[j] + 12 &&
                     by[i] + 1 >= zy[j] - 19 && by[i] <= zy[j] + 18) {
                     zombie_alive[j] = 0; bullet_alive[i] = 0; kills++;
+                    if (theme == DR_WU && kills % 3 == 0) {
+                        speech = (kills / 3) % 2 ? "Any questions...?" :
+                                 "No questions? Then question for you.";
+                        speech_until = getTime() + 2200;
+                    } else if (theme == CHRISTMAS && kills % 3 == 0) {
+                        speech = (kills / 3) % 2 ? "Ho Ho Ho!" : "Merry Christmas!";
+                        speech_until = getTime() + 1800;
+                    }
                     printf("\rZombies eliminated: %d   ", kills);
                     fflush(stdout);
                     break;
@@ -731,9 +885,28 @@ void drawScreen(int x, int y, int dx, int dy)
         if (zombie_alive[i]) drawZombie(zx[i], zy[i]);
     if (getTime() - last_hit >= 1000 || (getTime() / 120) % 2 == 0)
         drawPlayer(x, y, dx, dy);
-    for (i = 0; i < MAX_BULLETS; i++)
-        if (bullet_alive[i]) box(bx[i], by[i], bx[i] + 1, by[i] + 1, 0xFC);
+    for (i = 0; i < MAX_BULLETS; i++) {
+        if (!bullet_alive[i]) continue;
+        int px = bx[i], py = by[i];
+        switch (theme) {
+        case CHRISTMAS: drawGift(px,py); break;
+        case DR_WU: drawBoard(px,py); break;
+        case HALLOWEEN: drawPumpkin(px,py); break;
+        case SPACE:
+            box(px-3*bdx[i]-1,py-3*bdy[i]-1,px-3*bdx[i]+1,py-3*bdy[i]+1,0x07);
+            box(px-1,py-1,px+1,py+1,0xBF);
+            break;
+        default: break;
+        }
+    }
     drawAmmo();
+    if (speech && getTime() < speech_until) {
+        int width = (int)strlen(speech) * 6 + 13;
+        int left = (320-width)/2;
+        box(left,24,left+width,39,themes[theme].accent);
+        box(left+1,25,left+width-1,38,themes[theme].panel);
+        centeredText(29,speech,1,0xFF);
+    }
     fb_sync();
     graphics_metrics_frame(started, before_boxes, before_lines);
 }
@@ -769,6 +942,7 @@ void resetGame(int *x, int *y)
     reloading = 0;
     reload_start = 0;
     kills = 0;
+    speech = NULL;
     lives = 5;
     game_start = getTime();
     last_hit = game_start - 1000;
@@ -779,19 +953,177 @@ void resetGame(int *x, int *y)
     spawnZombie(*x, *y);
 }
 
+enum { KEY_LEFT = 256, KEY_RIGHT, KEY_ESCAPE };
+
+static int readGameKey(void)
+{
+    enum { NORMAL, ESCAPED, SEQUENCE };
+    static int state;
+    static double deadline;
+    unsigned char ch;
+
+    while (read(STDIN_FILENO, &ch, 1) == 1) {
+        if (ch == 27) {
+            state = ESCAPED;
+            deadline = graphics_monotonic_ms() + 100;
+            continue;
+        }
+        if (state == ESCAPED && (ch == '[' || ch == 'O')) {
+            state = SEQUENCE;
+            continue;
+        }
+        if (state == SEQUENCE) {
+            if (ch < 0x40) continue;
+            state = NORMAL;
+            if (ch == 'D') return KEY_LEFT;
+            if (ch == 'C') return KEY_RIGHT;
+            continue;
+        }
+        if (state == ESCAPED) {
+            state = NORMAL;
+            return KEY_ESCAPE;
+        }
+        return tolower(ch);
+    }
+    if (state != NORMAL && graphics_monotonic_ms() >= deadline) {
+        int key = state == ESCAPED ? KEY_ESCAPE : 0;
+        state = NORMAL;
+        return key;
+    }
+    return 0;
+}
+
+static void disc(int cx, int cy, int radius, int color)
+{
+    int span = 0;
+    for (int y = radius; y >= 0; --y) {
+        int next = span + 1;
+        while (next*next + y*y <= radius*radius) {
+            span = next;
+            ++next;
+        }
+        box(cx-span,cy-y,cx+span,cy-y,color);
+        if (y) box(cx-span,cy+y,cx+span,cy+y,color);
+    }
+}
+
+static void menuBackdrop(void)
+{
+    const struct ThemeStyle *style = &themes[theme];
+    box(0,0,319,239,style->panel);
+    if (theme == DR_WU) {
+        drawLab();
+        box(0,0,319,67,0x01);
+        for (int x = 12; x < 320; x += 25) {
+            box(x,69,x+12,70,0xFC);
+            box(x+12,70,x+13,84,0x92);
+            box(x+11,83,x+14,86,0xFC);
+        }
+        return;
+    }
+    for (int i = 0; i < 49; ++i) {
+        int x = (i*73+21)%320, y = 14+(i*37)%150;
+        int color = i % 7 == 0 ? style->accent : theme == HALLOWEEN ? 0x66 : 0xB6;
+        box(x,y,x+(i%9 == 0),y+(i%9 == 0),color);
+    }
+    if (theme == HALLOWEEN) {
+        disc(267,86,24,0xE8);
+        disc(277,77,21,0x41);
+        for (int x=15; x<308; x+=29) {
+            box(x-3,143-(x%13),x+5,158,0x20);
+            box(x,140-(x%13),x+2,149,0x20);
+        }
+        drawPumpkin(36,148);
+        drawPumpkin(276,152);
+    } else if (theme == CHRISTMAS) {
+        box(0,147,319,166,0xDB);
+        for (int x=39; x<310; x+=59) {
+            for (int y=0; y<21; ++y)
+                box(x-y/2,117+y,x+y/2,117+y,0x14);
+            box(x-2,138,x+2,148,0x88);
+            box(x-1,115,x+1,118,0xFC);
+        }
+        drawGift(45,150);
+        drawGift(266,151);
+    } else {
+        disc(270,105,23,0x0B);
+        disc(265,101,20,0x13);
+        box(238,111,298,113,0x8E);
+        box(248,116,285,116,0x0F);
+    }
+}
+
+static void drawMenu(void)
+{
+    const struct ThemeStyle *style = &themes[theme];
+    menuBackdrop();
+    box(0,0,319,57,0x00);
+    box(0,57,319,58,style->accent);
+    centeredText(13,"HOLIDAY SURVIVAL",2,0xFF);
+    centeredText(39,"SELECT A THEME",1,style->accent);
+
+    box(125,70,194,131,0x00);
+    box(132,125,187,126,style->accent);
+    drawPlayer(160,102,1,0);
+    box(73,135,246,165,0x00);
+    centeredText(143,style->name,2,style->accent);
+    box(80,147,84,149,style->accent);
+    box(235,147,239,149,style->accent);
+
+    box(0,170,319,239,0x00);
+    for (int i = 0; i < THEME_COUNT; ++i) {
+        int x = 13 + 74*i;
+        int active = i == (int)theme;
+        box(x,174,x+70,191,active ? style->accent : 0x49);
+        if (!active) box(x+1,175,x+69,190,0x00);
+        int label = (int)strlen(themes[i].name)*6-1;
+        textStyled(x+(71-label)/2,179,themes[i].name,1,active ? 0x00 : 0xDB);
+    }
+    centeredText(201,"LEFT / RIGHT = CHANGE THEME",1,0xDB);
+    centeredText(215,"ENTER = START    X / ESC = EXIT",1,0xFF);
+    fb_sync();
+}
+
+static void selectTheme(void)
+{
+    drawMenu();
+    while (!stop) {
+        int key = readGameKey();
+        switch (key) {
+        case KEY_LEFT:
+            theme = (theme + THEME_COUNT - 1) % THEME_COUNT;
+            drawMenu();
+            break;
+        case KEY_RIGHT:
+            theme = (theme + 1) % THEME_COUNT;
+            drawMenu();
+            break;
+        case '\r': case '\n':
+            return;
+        case KEY_ESCAPE: case 'x':
+            stop = 1;
+            break;
+        default:
+            usleep(10000);
+            break;
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
-    char buffer[32], key;
-    int n, x, y, dx, dy, aim_x, aim_y, redraw, retry;
+    int key, x, y, dx, dy, aim_x, aim_y, redraw, retry;
     long last_move, last_frame, last_spawn, now, seconds;
 
     if (argc > 1) {
-        if (!strcmp(argv[1], "christmas")) theme=1;
-        else if (!strcmp(argv[1], "space")) theme=2;
-        else if (strcmp(argv[1], "halloween")) {
-            fprintf(stderr,"Usage: %s [halloween|christmas|space]\n",argv[0]);
+        int selected;
+        for (selected = 0; selected < THEME_COUNT; ++selected)
+            if (!strcmp(argv[1], themes[selected].key)) break;
+        if (selected == THEME_COUNT || argc != 2) {
+            fprintf(stderr,"Usage: %s [halloween|christmas|space|dr-wu]\n",argv[0]);
             return 1;
         }
+        theme = selected;
     }
     if (fb_init() != 0) return 1;
     const char *render = getenv("ENEB454_RENDERER");
@@ -835,13 +1167,17 @@ int main(int argc, char **argv)
             return 1;
         }
     }
-    graphics_metrics_open();
     signal(SIGINT, stopGame);
     signal(SIGTERM, stopGame);
+    signal(SIGHUP, stopGame);
+    if (argc == 1) selectTheme();
+    if (stop) goto finish;
+    graphics_metrics_open();
     srand((unsigned int)time(NULL));
-    printf("%s Survival\n", theme==1?"Christmas":theme==2?"Space":"Halloween");
-    printf("W A S D Q E Z C = move/aim, F = fire, X = exit\n");
-    printf("No Enter needed\n");
+    printf("%s Survival\n", themes[theme].name);
+    printf("Music theme: %s\n", themes[theme].key);
+    printf("W A S D Q E Z C = move/aim, F = attack, X / Esc = exit\n");
+    fflush(stdout);
 
     do {
         retry = 0;
@@ -854,9 +1190,8 @@ int main(int argc, char **argv)
 
         while (!stop && lives > 0) {
             redraw = 0;
-            while (read(STDIN_FILENO, &key, 1) == 1) {
-                key = tolower((unsigned char)key);
-                if (key == 'x') { stop = 1; break; }
+            while ((key = readGameKey()) != 0) {
+                if (key == 'x' || key == KEY_ESCAPE) { stop = 1; break; }
                 if (key == 'f') { addBullet(x, y, aim_x, aim_y); redraw = 1; continue; }
                 dx = 0; dy = 0;
                 if (key == 'w') dy = -1;
@@ -906,16 +1241,15 @@ int main(int argc, char **argv)
             printf("\nGame Over! Time: %ld seconds, Kills: %d\n", seconds, kills);
             printf("Press R to retry or X to exit (no Enter)\n");
             while (!stop) {
-                if (read(STDIN_FILENO, &key, 1) == 1) {
-                    key = tolower((unsigned char)key);
-                    if (key == 'r') { retry = 1; break; }
-                    if (key == 'x') { stop = 1; break; }
-                }
+                key = readGameKey();
+                if (key == 'r') { retry = 1; break; }
+                if (key == 'x' || key == KEY_ESCAPE) { stop = 1; break; }
                 usleep(10000);
             }
         }
     } while (retry && !stop);
 
+finish:
     restoreKeyboard();
     if (scanout) {
         if (scanout_start(scanout, RECT_FB_BASE)) rect_failed = 1;

@@ -83,5 +83,6 @@ replace("    do {\n        retry = 0;", """    if (getenv("ENEB454_FIXED_SCENE")
 
     do {
         retry = 0;""")
-replace("    restoreKeyboard();\n    if (scanout)", "finish:\n    restoreKeyboard();\n    if (scanout)")
+if "\nfinish:\n" not in source:
+    replace("    restoreKeyboard();\n    if (scanout)", "finish:\n    restoreKeyboard();\n    if (scanout)")
 args.output.write_text(source)
