@@ -84,8 +84,12 @@ static struct fb_var_screeninfo vi;
 static struct fb_fix_screeninfo fi;
 static unsigned char *fb;
 #include "fpga_scanout.h"
+#include "fpga_batch.h"
 
-static uint32_t canvas[240][320];
+static uint8_t canvas[240][320];
+static uint32_t palette[256];
+static struct fpga_batch_client batch;
+static int use_batch, render_only;
 static volatile uint32_t *rect_regs;
 static volatile uint32_t *scanout;
 static int rect_failed;
@@ -155,10 +159,12 @@ static int fb_init(void)
     offset_x = (vi.xres - 320 * scale) / 2;
     offset_y = (vi.yres - 240 * scale) / 2;
 
+    for (int color = 0; color < 256; ++color) palette[color] = convert_color(color);
+
     screen_x = 320;
     screen_y = 240;
 
-    printf("Framebuffer: %ux%u, %u bpp, stride=%u\n",
+    fprintf(stderr, "Framebuffer: %ux%u, %u bpp, stride=%u\n",
            vi.xres, vi.yres, vi.bits_per_pixel,
            fi.line_length);
 
@@ -167,8 +173,7 @@ static int fb_init(void)
 
 static void fb_box(int x1, int y1, int x2, int y2, int c)
 {
-    int x, y;
-    uint32_t color = convert_color(c);
+    int y;
 
     if (x1 < 0) x1 = 0;
     if (y1 < 0) y1 = 0;
@@ -176,10 +181,18 @@ static void fb_box(int x1, int y1, int x2, int y2, int c)
     if (y2 > 239) y2 = 239;
 
     if (x1 > x2 || y1 > y2) return;
+    if (use_batch) {
+        if (!rect_failed && batch_push(&batch, x1, y1, x2, y2, c)) {
+            fprintf(stderr, "FPGA batch command capacity exceeded\n");
+            rect_failed = 1;
+            stop = 1;
+        }
+        return;
+    }
     if (rect_regs) {
         if (!rect_failed &&
             rect_draw(rect_regs, offset_x + x1 * scale, offset_y + y1 * scale,
-                      (x2 - x1 + 1) * scale, (y2 - y1 + 1) * scale, color)) {
+                      (x2 - x1 + 1) * scale, (y2 - y1 + 1) * scale, palette[c])) {
             fprintf(stderr, "FPGA rectangle did not complete correctly\n");
             rect_failed = 1;
             stop = 1;
@@ -188,12 +201,16 @@ static void fb_box(int x1, int y1, int x2, int y2, int c)
     }
 
     for (y = y1; y <= y2; y++)
-        for (x = x1; x <= x2; x++)
-            canvas[y][x] = color;
+        memset(&canvas[y][x1], c, x2 - x1 + 1);
 }
 
 static void fb_line(int x0, int y0, int x1, int y1, int c)
 {
+    if (x0 == x1 || y0 == y1) {
+        fb_box(x0 < x1 ? x0 : x1, y0 < y1 ? y0 : y1,
+               x0 > x1 ? x0 : x1, y0 > y1 ? y0 : y1, c);
+        return;
+    }
     int dx = abs(x1-x0), sx = x0<x1 ? 1 : -1;
     int dy = -abs(y1-y0), sy = y0<y1 ? 1 : -1;
     int err = dx+dy;
@@ -208,15 +225,19 @@ static void fb_line(int x0, int y0, int x1, int y1, int c)
     }
 }
 
-static void fb_clear(void)
-{
-    fb_box(0, 0, 319, 239, 0);
-}
-
 static void fb_sync(void)
 {
     int x, y, sx, sy;
 
+    if (use_batch) {
+        if (!rect_failed && batch_submit(&batch, !render_only)) {
+            fprintf(stderr, "FPGA batch failed or completion IRQ timed out\n");
+            rect_failed = 1;
+            stop = 1;
+        }
+        return;
+    }
+    if (render_only) return;
     if (rect_regs) {
         if (!rect_failed) {
             __sync_synchronize();
@@ -229,9 +250,18 @@ static void fb_sync(void)
     for (y = 0; y < 240; y++) {
         uint32_t row[320 * scale];
 
-        for (x = 0; x < 320; x++)
-            for (sx = 0; sx < scale; sx++)
-                row[x*scale+sx] = canvas[y][x];
+        if (scale == 3) {
+            for (x = 0; x < 320; ++x) {
+                uint32_t pixel = palette[canvas[y][x]];
+                row[3*x] = pixel;
+                row[3*x+1] = pixel;
+                row[3*x+2] = pixel;
+            }
+        } else {
+            for (x = 0; x < 320; ++x)
+                for (sx = 0; sx < scale; ++sx)
+                    row[x*scale+sx] = palette[canvas[y][x]];
+        }
 
         for (sy = 0; sy < scale; sy++) {
             unsigned char *dst = fb +
@@ -879,7 +909,6 @@ void drawScreen(int x, int y, int dx, int dy)
         before_boxes = graphics_box_calls;
         before_lines = graphics_line_calls;
     }
-    if (!rect_regs) fb_clear();
     drawBackground();
     for (i = 0; i < MAX_ZOMBIES; i++)
         if (zombie_alive[i]) drawZombie(zx[i], zy[i]);
@@ -916,7 +945,6 @@ void drawGameOver(long seconds)
     char count[32];
     int left = (screen_x - 196) / 2;
     int top = (screen_y - 114) / 2;
-    if (!rect_regs) fb_clear();
     drawBackground();
     box(left, top, left + 195, top + 113, 0x00);
     line(left, top, left + 195, top, 0xE0);
@@ -1127,8 +1155,8 @@ int main(int argc, char **argv)
     }
     if (fb_init() != 0) return 1;
     const char *render = getenv("ENEB454_RENDERER");
-    if (render && strcmp(render, "cpu") && strcmp(render, "fpga")) {
-        fprintf(stderr, "Set ENEB454_RENDERER to cpu or fpga\n");
+    if (render && strcmp(render, "cpu") && strcmp(render, "fpga") && strcmp(render, "fpga-batch")) {
+        fprintf(stderr, "Set ENEB454_RENDERER to cpu, fpga, or fpga-batch\n");
         munmap(fb, fi.smem_len);
         close(fd);
         return 1;
@@ -1143,8 +1171,18 @@ int main(int argc, char **argv)
             return 1;
         }
     }
+    if (render && !strcmp(render, "fpga-batch")) {
+        if (!batch_framebuffer_valid(&fi, &vi) || batch_open(&batch)) {
+            fprintf(stderr, "Batch renderer unavailable. Check the candidate image and IRQ driver.\n");
+            munmap(fb, fi.smem_len);
+            close(fd);
+            return 1;
+        }
+        use_batch = 1;
+    }
     if (setupKeyboard() != 0) {
         printf("Error setting up keyboard\n");
+        if (use_batch) batch_close(&batch);
         if (rect_regs) munmap((void *)rect_regs, RECT_REGISTER_BYTES);
         munmap(fb, fi.smem_len);
         close(fd);
@@ -1251,6 +1289,7 @@ int main(int argc, char **argv)
 
 finish:
     restoreKeyboard();
+    if (use_batch) batch_close(&batch);
     if (scanout) {
         if (scanout_start(scanout, RECT_FB_BASE)) rect_failed = 1;
         munmap((void *)scanout, RECT_REGISTER_BYTES);

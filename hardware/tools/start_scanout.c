@@ -18,12 +18,14 @@ int main(void)
         return 1;
     }
     close(fb);
-    volatile uint32_t *rect = rect_open();
-    if (!rect) {
+    volatile uint32_t *rect = rect_map();
+    if (!rect) return 1;
+    uint32_t id = rect[RECT_ID];
+    munmap((void *)rect, RECT_REGISTER_BYTES);
+    if (id != 0x47584631u && id != 0x47584632u) {
         fprintf(stderr, "Expected the ENEB454 accelerator image\n");
         return 1;
     }
-    munmap((void *)rect, RECT_REGISTER_BYTES);
 
     volatile uint32_t *vfr = scanout_open();
     if (!vfr) return 1;

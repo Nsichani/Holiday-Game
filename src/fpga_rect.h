@@ -35,7 +35,7 @@ static int rect_layout_valid(const struct fb_fix_screeninfo *fix,
            var->bits_per_pixel == 32 && !var->xoffset && !var->yoffset;
 }
 
-static volatile uint32_t *rect_open(void)
+static inline volatile uint32_t *rect_map(void)
 {
     int mem = open("/dev/mem", O_RDWR | O_SYNC);
     if (mem < 0) return NULL;
@@ -43,7 +43,13 @@ static volatile uint32_t *rect_open(void)
                                  PROT_READ | PROT_WRITE, MAP_SHARED, mem,
                                  (off64_t)0xff232000u);
     close(mem);
-    if (regs == MAP_FAILED) return NULL;
+    return regs == MAP_FAILED ? NULL : regs;
+}
+
+static volatile uint32_t *rect_open(void)
+{
+    volatile uint32_t *regs = rect_map();
+    if (!regs) return NULL;
     if (regs[RECT_ID] != 0x47584631u || regs[RECT_STRIDE] != RECT_PITCH ||
         (regs[RECT_STATUS] & 2)) {
         munmap((void *)regs, RECT_REGISTER_BYTES);
