@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 from pathlib import Path
-import re, shutil, hashlib
+import re, shutil
 root=Path.cwd()
 p=root/'soc_system/synthesis/soc_system.v'
 r=root/'ip/gfx_rect_accel/gfx_rect_accel.v'
@@ -68,13 +68,13 @@ for port,new in {'waitrequest':'legacy_wait','readdata':'legacy_read_data','read
     part,n=re.subn(pat,lambda m:m[1]+new+m[2],part); assert n==1,port
 s=s[:a]+part+s[b:]
 # Restrict DMA to visible framebuffer only, even if software passes an invalid base.
-old='if(rw!=0 && rh!=0 && rw<=MAX_W && rh<=MAX_H &&'
-assert old in rtl and 'MAX_W=1024, MAX_H=768, PITCH=4096' in rtl
-rtl=rtl.replace(old,"if(framebuffer_base==32'h3f000000 && rw!=0 && rh!=0 && rw<=MAX_W && rh<=MAX_H &&")
+if ("if(framebuffer_base==32'h3f000000 &&" not in rtl or
+        'MAX_W=1024, MAX_H=768, PITCH=4096' not in rtl):
+    raise SystemExit('Install the bounded accelerator RTL from this repository first')
 for f in (p,r,q):
     backup=f.with_name(f.name+'.pre_accel')
     if not backup.exists(): shutil.copy2(f,backup)
-p.write_text(s); r.write_text(rtl)
+p.write_text(s)
 line='set_global_assignment -name VERILOG_FILE ip/gfx_rect_accel/gfx_rect_accel.v'
 if line not in qsf: q.write_text(qsf+'\n'+line+'\n')
 print('Patched generated HDL. Control offset 0x32000 (physical 0xff232000).')

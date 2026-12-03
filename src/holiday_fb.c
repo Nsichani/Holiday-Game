@@ -1,3 +1,4 @@
+#define _LARGEFILE64_SOURCE
 /*
  * Holiday Survival - Halloween Mode
  * Reconstructed from the working project developed in this chat.
@@ -82,7 +83,11 @@ static void graphics_metrics_frame(double start, unsigned long before_boxes, uns
 static struct fb_var_screeninfo vi;
 static struct fb_fix_screeninfo fi;
 static unsigned char *fb;
+#include "fpga_rect.h"
+
 static uint32_t canvas[240][320];
+static volatile uint32_t *rect_regs;
+static int rect_failed;
 static int scale, offset_x, offset_y;
 
 static uint32_t channel(unsigned int v, struct fb_bitfield f)
@@ -169,6 +174,18 @@ static void fb_box(int x1, int y1, int x2, int y2, int c)
     if (x2 > 319) x2 = 319;
     if (y2 > 239) y2 = 239;
 
+    if (x1 > x2 || y1 > y2) return;
+    if (rect_regs) {
+        if (!rect_failed &&
+            rect_draw(rect_regs, offset_x + x1 * scale, offset_y + y1 * scale,
+                      (x2 - x1 + 1) * scale, (y2 - y1 + 1) * scale, color)) {
+            fprintf(stderr, "FPGA rectangle did not complete correctly\n");
+            rect_failed = 1;
+            stop = 1;
+        }
+        return;
+    }
+
     for (y = y1; y <= y2; y++)
         for (x = x1; x <= x2; x++)
             canvas[y][x] = color;
@@ -198,6 +215,8 @@ static void fb_clear(void)
 static void fb_sync(void)
 {
     int x, y, sx, sy;
+
+    if (rect_regs) return;
 
     for (y = 0; y < 240; y++) {
         uint32_t row[320 * scale];
@@ -767,8 +786,28 @@ int main(int argc, char **argv)
         }
     }
     if (fb_init() != 0) return 1;
+    const char *render = getenv("ENEB454_RENDERER");
+    if (render && strcmp(render, "cpu") && strcmp(render, "fpga")) {
+        fprintf(stderr, "Set ENEB454_RENDERER to cpu or fpga\n");
+        munmap(fb, fi.smem_len);
+        close(fd);
+        return 1;
+    }
+    if (render && !strcmp(render, "fpga")) {
+        if (rect_layout_valid(&fi, &vi)) rect_regs = rect_open();
+        if (!rect_regs) {
+            fprintf(stderr, "FPGA renderer unavailable. Use the CPU backend.\n");
+            munmap(fb, fi.smem_len);
+            close(fd);
+            return 1;
+        }
+    }
     if (setupKeyboard() != 0) {
-        printf("Error setting up keyboard\n"); close(fd); return 1;
+        printf("Error setting up keyboard\n");
+        if (rect_regs) munmap((void *)rect_regs, RECT_REGISTER_BYTES);
+        munmap(fb, fi.smem_len);
+        close(fd);
+        return 1;
     }
     graphics_metrics_open();
     signal(SIGINT, stopGame);
@@ -852,8 +891,9 @@ int main(int argc, char **argv)
     } while (retry && !stop);
 
     restoreKeyboard();
+    if (rect_regs) munmap((void *)rect_regs, RECT_REGISTER_BYTES);
     munmap(fb, fi.smem_len);
     close(fd);
     printf("\nGame closed\n");
-    return 0;
+    return rect_failed ? 1 : 0;
 }
