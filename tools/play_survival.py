@@ -2,7 +2,6 @@
 """Run the DE10-Nano game in an SSH terminal with optional VM-side music."""
 import argparse
 from array import array
-import math
 import io
 import os
 from pathlib import Path
@@ -15,36 +14,7 @@ import threading
 import wave
 import zipfile
 
-# MIDI pitches, one eighth-note slot per value. None is a rest.
-SONGS = {
-    "halloween": (156, (45,45,52,51,45,None,48,47,43,43,50,49,43,None,44,None), (33,31)),
-    "christmas": (212, (64,64,64,None,64,64,64,None,64,67,60,62,64,None,None,None,
-                        65,65,65,65,65,64,64,64,64,62,62,64,62,None,67,None), (48,48,53,55)),
-    "space": (128, (60,67,72,74,72,67,62,69,59,66,71,74,71,66,62,67), (36,35)),
-    "dr-wu": (188, (60,64,67,69,67,None,64,62,65,69,72,69,67,64,62,60), (48,53)),
-}
-
-
-def render_loop(theme, path):
-    tempo, melody, bass = SONGS[theme]
-    rate = 22050
-    length = round(rate * 60 / tempo)
-    samples = array("h")
-    for index, note in enumerate(melody):
-        root = bass[index * len(bass) // len(melody)]
-        low = math.tau * 440 * 2 ** ((root - 69) / 12) / rate
-        high = 0 if note is None else math.tau * 440 * 2 ** ((note - 69) / 12) / rate
-        for i in range(length):
-            progress = i / length
-            fade = min(1, progress * 17, (1 - progress) * 7)
-            lead = 0 if note is None else (math.sin(high*i) + .24*math.sin(2*high*i))
-            bed = math.sin(low*i) + .19 * math.sin(2*low*i)
-            samples.append(int(fade * (1850 * lead * (1 - .48*progress) + 790 * bed)))
-    if sys.byteorder != "little":
-        samples.byteswap()
-    with wave.open(str(path), "wb") as audio:
-        audio.setparams((1, 2, rate, len(samples), "NONE", "not compressed"))
-        audio.writeframes(samples.tobytes())
+from theme_music import SONGS, render_loop
 
 
 def copy_lab_loop(source, destination):
@@ -93,9 +63,15 @@ def play_music(theme, stopped, lab_audio):
     if not players:
         return
     with tempfile.TemporaryDirectory(prefix="eneb454-music-") as folder:
-        path = Path(folder) / (theme + ".wav")
-        if theme != "dr-wu" or not lab_audio or not copy_lab_loop(lab_audio, path):
-            render_loop(theme, path)
+        temporary = Path(folder) / (theme + ".wav")
+        bundled = Path(__file__).resolve().parents[1] / "assets" / "audio" / temporary.name
+        if theme == "dr-wu" and lab_audio and copy_lab_loop(lab_audio, temporary):
+            path = temporary
+        elif bundled.is_file():
+            path = bundled
+        else:
+            render_loop(theme, temporary)
+            path = temporary
         for command in players:
             while not stopped.is_set():
                 try:
@@ -127,8 +103,7 @@ def main():
     parser.add_argument("--mute", action="store_true")
     parser.add_argument("--lab-audio", type=Path, help="Optional lab ZIP or mono PCM WAV for Dr. Wu")
     args = parser.parse_args()
-    lab_audio = args.lab_audio or next(iter(sorted(
-        (Path.home() / "Downloads").glob("454_26_Audio-*.zip"), reverse=True)), None)
+    lab_audio = args.lab_audio
     remote = f"cd {shlex.quote(args.directory)} && ENEB454_RENDERER={args.renderer} ./holiday_fb"
     stopped = threading.Event()
     music = None

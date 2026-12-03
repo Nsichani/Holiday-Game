@@ -21,3 +21,7 @@ Thumbs.db
 *.log
 *.tmp
 *.bak
+
+# Python bytecode
+__pycache__/
+*.py[cod]

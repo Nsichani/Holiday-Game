@@ -30,7 +30,7 @@ The VM sends keyboard input over SSH and plays theme music. The DE10-Nano output
 
 **Menu:** Left and Right change the theme, Enter starts, and X or Esc exits. **Game:** WASD and QEZC move and aim, F attacks, and R retries after game over.
 
-[Full controls](docs/CONTROLS.md) · [Audio, recording, and setup](docs/THEME_MENU.md)
+[Full controls](docs/CONTROLS.md) · [Audio, recording, and setup](docs/THEME_MENU.md) · [Theme WAVs](assets/audio/)
 
 ## FPGA engineering results
 

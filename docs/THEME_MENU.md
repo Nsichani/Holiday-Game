@@ -35,7 +35,13 @@ Use `cpu` instead when capturing CPU mode. The capture tool uses Pillow and read
 
 ## Audio
 
-The VM launcher starts music after you select a theme and plays it via `paplay` or `aplay`. Christmas uses a short “Jingle Bells” motif. Halloween and Space use original loops. For Dr. Wu, the launcher looks for `~/Downloads/454_26_Audio-*.zip`, uses its Part 6 piano recording, trims quiet tails, normalizes volume, and fades the seam. You can pass `--lab-audio PATH` for an explicit ZIP or mono PCM WAV. If the file is unavailable or unreadable, an original synthesized loop plays instead.
+The launcher plays one bundled WAV loop per theme through the VM. Halloween uses a dark organ melody. Christmas has a bell arrangement of the “Jingle Bells” refrain. Space uses echoing synth arpeggios. Dr. Wu has an original, playful classroom piano-style tune. To change notes or instruments, edit the score in `tools/theme_music.py` and regenerate the WAV files:
+
+```sh
+python3 tools/theme_music.py assets/audio
+```
+
+For an alternate Dr. Wu track, pass `--lab-audio PATH` with a lab ZIP or mono PCM WAV. The current soundtrack is the default even when the lab ZIP is in Downloads.
 
 The lab’s audio examples target a different FPGA audio core. This board image plays music through the VM, so direct SSH launches are silent. Use `--mute` for silent testing. A missing VM audio player also leaves the game playable in silence.
 
@@ -43,4 +49,4 @@ The existing performance files describe the checkpointed three-theme renderer. T
 
 ## Board validation
 
-On the physical DE10-Nano, both backends passed menu navigation for all four themes, Enter to start, keyboard movement and attacks, and X and Esc exit. The FPGA used the verified buffered scanout image. The VM’s audio server showed a 12 kHz stream for the processed Dr. Wu track. [Board screenshots and clips](../assets/demo/)
+On the physical DE10-Nano, both backends passed menu navigation for all four themes, Enter to start, keyboard movement and attacks, and X and Esc exit. The FPGA used the verified buffered scanout image. The VM plays the theme audio separately from the board’s HDMI image. [Board screenshots and clips](../assets/demo/)
