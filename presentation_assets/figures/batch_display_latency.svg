@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="720" viewBox="0 0 900 720" role="img">
+<title>Consecutive frames with display backpressure measured on the DE10-Nano</title>
+<rect width="900" height="720" fill="white"/>
+<g font-family="sans-serif" fill="#152937">
+<text x="30" y="35" font-size="23" font-weight="bold">Consecutive frames with display backpressure</text>
+<text x="30" y="60" font-size="13">Median milliseconds per frame · 60 samples per backend per scene group</text>
+<rect x="30" y="76" width="13" height="13" fill="#267593"/>
+<text x="49" y="87" font-size="13">CPU</text>
+<rect x="120" y="76" width="13" height="13" fill="#d45c36"/>
+<text x="139" y="87" font-size="13">FPGA batch</text>
+<text x="30" y="121" font-size="13">christmas · 0</text>
+<rect x="150" y="104" width="107.31" height="10" fill="#267593"/>
+<text x="263.31" y="113" font-size="11">2.791</text>
+<rect x="150" y="118" width="640.00" height="10" fill="#d45c36"/>
+<text x="796.00" y="127" font-size="11">16.649</text>
+<text x="30" y="158" font-size="13">christmas · 8</text>
+<rect x="150" y="141" width="108.72" height="10" fill="#267593"/>
+<text x="264.72" y="150" font-size="11">2.828</text>
+<rect x="150" y="155" width="639.91" height="10" fill="#d45c36"/>
+<text x="795.91" y="164" font-size="11">16.647</text>
+<text x="30" y="195" font-size="13">christmas · 16</text>
+<rect x="150" y="178" width="110.21" height="10" fill="#267593"/>
+<text x="266.21" y="187" font-size="11">2.867</text>
+<rect x="150" y="192" width="639.96" height="10" fill="#d45c36"/>
+<text x="795.96" y="201" font-size="11">16.648</text>
+<text x="30" y="232" font-size="13">christmas · 24</text>
+<rect x="150" y="215" width="111.50" height="10" fill="#267593"/>
+<text x="267.50" y="224" font-size="11">2.901</text>
+<rect x="150" y="229" width="639.95" height="10" fill="#d45c36"/>
+<text x="795.95" y="238" font-size="11">16.648</text>
+<text x="30" y="269" font-size="13">dr-wu · 0</text>
+<rect x="150" y="252" width="107.70" height="10" fill="#267593"/>
+<text x="263.70" y="261" font-size="11">2.802</text>
+<rect x="150" y="266" width="639.94" height="10" fill="#d45c36"/>
+<text x="795.94" y="275" font-size="11">16.648</text>
+<text x="30" y="306" font-size="13">dr-wu · 8</text>
+<rect x="150" y="289" width="108.97" height="10" fill="#267593"/>
+<text x="264.97" y="298" font-size="11">2.835</text>
+<rect x="150" y="303" width="639.92" height="10" fill="#d45c36"/>
+<text x="795.92" y="312" font-size="11">16.647</text>
+<text x="30" y="343" font-size="13">dr-wu · 16</text>
+<rect x="150" y="326" width="110.27" height="10" fill="#267593"/>
+<text x="266.27" y="335" font-size="11">2.869</text>
+<rect x="150" y="340" width="639.92" height="10" fill="#d45c36"/>
+<text x="795.92" y="349" font-size="11">16.647</text>
+<text x="30" y="380" font-size="13">dr-wu · 24</text>
+<rect x="150" y="363" width="111.53" height="10" fill="#267593"/>
+<text x="267.53" y="372" font-size="11">2.901</text>
+<rect x="150" y="377" width="639.92" height="10" fill="#d45c36"/>
+<text x="795.92" y="386" font-size="11">16.647</text>
+<text x="30" y="417" font-size="13">halloween · 0</text>
+<rect x="150" y="400" width="116.07" height="10" fill="#267593"/>
+<text x="272.07" y="409" font-size="11">3.019</text>
+<rect x="150" y="414" width="639.91" height="10" fill="#d45c36"/>
+<text x="795.91" y="423" font-size="11">16.647</text>
+<text x="30" y="454" font-size="13">halloween · 8</text>
+<rect x="150" y="437" width="118.65" height="10" fill="#267593"/>
+<text x="274.65" y="446" font-size="11">3.087</text>
+<rect x="150" y="451" width="639.98" height="10" fill="#d45c36"/>
+<text x="795.98" y="460" font-size="11">16.649</text>
+<text x="30" y="491" font-size="13">halloween · 16</text>
+<rect x="150" y="474" width="121.14" height="10" fill="#267593"/>
+<text x="277.14" y="483" font-size="11">3.151</text>
+<rect x="150" y="488" width="639.93" height="10" fill="#d45c36"/>
+<text x="795.93" y="497" font-size="11">16.647</text>
+<text x="30" y="528" font-size="13">halloween · 24</text>
+<rect x="150" y="511" width="123.75" height="10" fill="#267593"/>
+<text x="279.75" y="520" font-size="11">3.219</text>
+<rect x="150" y="525" width="639.95" height="10" fill="#d45c36"/>
+<text x="795.95" y="534" font-size="11">16.648</text>
+<text x="30" y="565" font-size="13">space · 0</text>
+<rect x="150" y="548" width="108.41" height="10" fill="#267593"/>
+<text x="264.41" y="557" font-size="11">2.820</text>
+<rect x="150" y="562" width="639.97" height="10" fill="#d45c36"/>
+<text x="795.97" y="571" font-size="11">16.648</text>
+<text x="30" y="602" font-size="13">space · 8</text>
+<rect x="150" y="585" width="109.47" height="10" fill="#267593"/>
+<text x="265.47" y="594" font-size="11">2.848</text>
+<rect x="150" y="599" width="639.92" height="10" fill="#d45c36"/>
+<text x="795.92" y="608" font-size="11">16.647</text>
+<text x="30" y="639" font-size="13">space · 16</text>
+<rect x="150" y="622" width="110.48" height="10" fill="#267593"/>
+<text x="266.48" y="631" font-size="11">2.874</text>
+<rect x="150" y="636" width="639.90" height="10" fill="#d45c36"/>
+<text x="795.90" y="645" font-size="11">16.647</text>
+<text x="30" y="676" font-size="13">space · 24</text>
+<rect x="150" y="659" width="111.55" height="10" fill="#267593"/>
+<text x="267.55" y="668" font-size="11">2.902</text>
+<rect x="150" y="673" width="639.94" height="10" fill="#d45c36"/>
+<text x="795.94" y="682" font-size="11">16.648</text>
+</g>
+</svg>

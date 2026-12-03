@@ -1,8 +1,44 @@
 # ENEB454 presentation findings
 
-**The DE10-Nano FPGA writes verified game pixels to DDR3 and displays all three themes through HDMI. The optimized CPU path remains faster.** The project demonstrates hardware/software integration, reproducible measurement, and a clear performance bottleneck in the first accelerator architecture.
+## Optimized FPGA measurements
 
-## Results to show
+On the physical DE10-Nano, the optimized FPGA prepared display-ready frames in
+**0.920 ms median** versus **2.885 ms** for the CPU, a **3.14× speedup** and
+**68.1% lower latency**. The FPGA won frame preparation in all 16 theme and
+enemy-count groups. Both backends used the same deterministic scenes and
+candidate boot, with 960 timed frames per target and backend.
+
+| Timing interval | CPU median | FPGA median |
+|---|---:|---:|
+| Logical RGB332 rasterization | 0.176 ms | 0.816 ms |
+| Display-ready frame preparation | 2.885 ms | 0.920 ms |
+| Consecutive submissions with display backpressure | 2.878 ms | 16.648 ms |
+
+The display-ready result includes command construction, upload, and interrupt
+completion. The previous page-flip wait was timed separately at 15.718 ms median.
+The consecutive-submission run includes page-flip backpressure. It does not
+measure monitor refresh rate or input-to-photon latency.
+
+U-Boot and Linux confirmed accelerator ID `0x47584632`. All 48 FPGA
+pixel-check groups matched the CPU reference, with 76,800 pixels checked per
+group. Linux recorded 3,168 hardware IRQs, including warm-up and pixel-check
+frames. Quartus reported +1.573 ns setup slack, +0.076 ns hold slack, and a
+−6.050 ns fabric reset recovery violation. Physical validation passed on this
+unit, and static reset recovery remains open.
+
+- [Per-group statistics](presentation_assets/batch_frame_statistics.csv)
+- [Logical drawing chart](presentation_assets/figures/batch_logical_latency.svg)
+- [Display-ready chart](presentation_assets/figures/batch_ready_latency.svg)
+- [Consecutive submissions chart](presentation_assets/figures/batch_display_latency.svg)
+- [Optimized architecture diagram](presentation_assets/OPTIMIZED_ARCHITECTURE.md)
+- [Raw measurements and validation evidence](experiments/batch/physical/)
+
+## Historical rectangle accelerator and demonstration
+
+The following results cover the original DDR pixel-write accelerator used in the
+recorded demonstration.
+
+### Historical benchmark results
 
 The original matched workload issued 256 rectangles and 395,893 pixel writes in each batch. All 32 batches per backend passed framebuffer verification.
 

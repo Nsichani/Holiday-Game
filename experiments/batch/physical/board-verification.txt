@@ -1,0 +1,12 @@
+crc32 for 01000000 ... 012845db ==> dd033342
+ff232000: 47584632                               2FXG
+0x47584632
+root=/dev/mmcblk0p2 rootwait mem=0x3F000000 memmap=16M$0x3F000000 console=ttyS0,115200 modprobe.blacklist=fft_driver,altera_sysid
+1024,768
+4096
+applied
+Scanout started at 0x3f000000, 1024x768, 786432 samples
+751acb86ad64a0c5841aed445602a52866219cd833e9241ba8555b5a7e310178  /media/FAT/de10-nano-original.rbf
+751acb86ad64a0c5841aed445602a52866219cd833e9241ba8555b5a7e310178  /media/FAT/de10-nano.rbf
+36f6301f55a1540e1ea7b8d1621887e5bc865860d7b50babc306e1b7a4a08df3  /media/FAT/accelerator-test.rbf
+e738599972c4fd4ff0cad34a627129a69e69a518ca644ef337c6cc27d9fbbb28  /media/FAT/batch-render-candidate.rbf

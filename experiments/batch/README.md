@@ -16,7 +16,7 @@ A 320×240 full-canvas fill needs 4,800 16-pixel span cycles, or 0.096 ms at nom
 - Each command stores 9-bit X0, 8-bit Y0, 9-bit X1, 8-bit Y1 and 8-bit RGB332 in little-endian order across two words. Coordinates are inclusive, dimensions are verified before rasterization, and the engine rejects truncating command counts and out-of-bounds commands.
 - Registers at byte offsets 0x00/0x04/0x08/0x0c/0x10/0x14 hold ID, control/status, command count, batch cycles, accepted logical pixel count, and diagnostic pixel index/value. Write control bit 0 to start, bit 1 to request display, bit 2 to acknowledge a level IRQ, and bit 3 to leave batch scanout. Status bits 1–4 report busy, done, invalid command, and flip pending.
 - GIC routing uses F2H IRQ0 bit 3, declared as level-high SPI 43. The [Cyclone V HPS interrupt map](https://www.intel.com/programmable/technical-pdfs/683126.pdf#page=179) lists FPGA_IRQ3 as GIC ID 75. The stock Angstrom kernel lacks UIO, so the candidate uses a small platform module with an OF overlay, exclusive `/dev/gfx-batch`, and a kernel IRQ handler. The handler clears the fabric level before waking the userspace `poll()` wait. A missing event times out after one second and stops rendering.
-- The supplied Linux module matches the board's 4.1.33-ltsi-altera kernel source and configuration. Build with `make -C KERNEL_SOURCE ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- M="$PWD/hardware/batch" modules` after preparing the matching tree. Compile the overlay with `dtc -@ -I dts -O dtb -o gfx_batch.dtbo hardware/batch/gfx_batch.dts`. Apply it only after booting the candidate and reading its expected ID. No bitstream programming approval has been granted for this revision.
+- The supplied Linux module matches the board's 4.1.33-ltsi-altera kernel source and configuration. Build with `make -C KERNEL_SOURCE ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- M="$PWD/hardware/batch" modules` after preparing the matching tree. Compile the overlay with `dtc -@ -I dts -O dtb -o gfx_batch.dtbo hardware/batch/gfx_batch.dts`. Apply it only after booting the candidate and reading its expected ID. The physical benchmark used a temporary boot of this revision.
 
 ## Measurement
 
@@ -49,9 +49,14 @@ Across all 112 matched scenes, the CPU medians were 0.174 ms for logical renderi
 
 [Full CPU preflight data](preflight/) contains 960 samples per target. The [full FPGA scene model](model_game_only.csv) contains 192 scenes, including frames 0–4 that have no timed CPU sample. The separate archived RTL replay matched all 76,800 pixels in 45,824 simulated cycles (0.916 ms at 50 MHz) for Halloween with eight enemies, fixture frame 0.
 
-### What-if comparison for display-ready frames
+### Physical benchmark results
 
-If a future board run measures **2.000 ms** median display-ready FPGA time on the matched workload, the measured **2.913 ms** CPU median would imply a **1.46× speedup** and **31.3% lower latency**. The 2.000 ms figure is an illustrative target. It represents the full FPGA frame preparation interval, including command construction, upload, and interrupt completion. The break-even point is 2.913 ms overall. For any individual benchmark group, its measured CPU display-ready median in the table above is the corresponding break-even point.
+The optimized image ran on the DE10-Nano. The display-ready FPGA median was
+**0.920 ms** versus **2.885 ms** for the CPU, a **3.14× speedup** across 960
+samples per backend. The FPGA won this preparation interval in all 16 groups.
+The CPU led in logical-only drawing and consecutive submissions with display
+backpressure. See the [physical measurements and IRQ evidence](physical/) and
+the [per-group statistics](../../presentation_assets/batch_frame_statistics.csv).
 
 The kernel source revision `b84195c056ee943efa9eff2767b09dd266a451d1` is the Linux source listed by the original [Intel DE10-Nano release](https://github.com/intel/meta-de10-nano). The course Hot Swap tutorial and final manual were not available in the VM or public search results.
 
@@ -67,7 +72,7 @@ iverilog -g2012 -s tb_gfx_batch -o /tmp/gfx-batch-tb \
 vvp /tmp/gfx-batch-tb
 ```
 
-The ARM userspace game, scanout tool, and benchmark compiled with board GCC. The CPU logical benchmark reached all 960 timed samples in a smoke run on the stock boot. The cross-compiled kernel module had matching ARMv7 vermagic and loaded and unloaded on the board without the candidate overlay. This verifies module compatibility only. The [full Quartus build](quartus/) completed, with worst setup slack of +1.573 ns, worst hold slack of +0.076 ns, and a reset recovery violation of −6.050 ns. The optimized candidate has yet to run on the board. Physical IRQ delivery and display-ready FPGA timing remain unmeasured.
+The ARM userspace game, scanout tool, and benchmark compiled with board GCC. The CPU logical benchmark reached all 960 timed samples in a smoke run on the stock boot. The cross-compiled kernel module had matching ARMv7 vermagic and loaded and unloaded on the board without the candidate overlay. This verifies module compatibility only. The [full Quartus build](quartus/) completed, with worst setup slack of +1.573 ns, worst hold slack of +0.076 ns, and a reset recovery violation of −6.050 ns. The [physical run](physical/) verified the candidate ID, interrupt delivery, and logical pixel output. Reset recovery remains outside timing signoff.
 
 ## Temporary deployment plan
 
