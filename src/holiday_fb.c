@@ -83,10 +83,11 @@ static void graphics_metrics_frame(double start, unsigned long before_boxes, uns
 static struct fb_var_screeninfo vi;
 static struct fb_fix_screeninfo fi;
 static unsigned char *fb;
-#include "fpga_rect.h"
+#include "fpga_scanout.h"
 
 static uint32_t canvas[240][320];
 static volatile uint32_t *rect_regs;
+static volatile uint32_t *scanout;
 static int rect_failed;
 static int scale, offset_x, offset_y;
 
@@ -216,7 +217,14 @@ static void fb_sync(void)
 {
     int x, y, sx, sy;
 
-    if (rect_regs) return;
+    if (rect_regs) {
+        if (!rect_failed) {
+            __sync_synchronize();
+            memcpy(fb + RECT_FRAME_BYTES, fb, RECT_FRAME_BYTES);
+            __sync_synchronize();
+        }
+        return;
+    }
 
     for (y = 0; y < 240; y++) {
         uint32_t row[320 * scale];
@@ -717,7 +725,7 @@ void drawScreen(int x, int y, int dx, int dy)
         before_boxes = graphics_box_calls;
         before_lines = graphics_line_calls;
     }
-    fb_clear();
+    if (!rect_regs) fb_clear();
     drawBackground();
     for (i = 0; i < MAX_ZOMBIES; i++)
         if (zombie_alive[i]) drawZombie(zx[i], zy[i]);
@@ -735,7 +743,7 @@ void drawGameOver(long seconds)
     char count[32];
     int left = (screen_x - 196) / 2;
     int top = (screen_y - 114) / 2;
-    fb_clear();
+    if (!rect_regs) fb_clear();
     drawBackground();
     box(left, top, left + 195, top + 113, 0x00);
     line(left, top, left + 195, top, 0xE0);
@@ -794,7 +802,8 @@ int main(int argc, char **argv)
         return 1;
     }
     if (render && !strcmp(render, "fpga")) {
-        if (rect_layout_valid(&fi, &vi)) rect_regs = rect_open();
+        if (rect_layout_valid(&fi, &vi) && fi.smem_len >= 2 * RECT_FRAME_BYTES)
+            rect_regs = rect_open();
         if (!rect_regs) {
             fprintf(stderr, "FPGA renderer unavailable. Use the CPU backend.\n");
             munmap(fb, fi.smem_len);
@@ -808,6 +817,23 @@ int main(int argc, char **argv)
         munmap(fb, fi.smem_len);
         close(fd);
         return 1;
+    }
+    if (rect_regs) {
+        memcpy(fb + RECT_FRAME_BYTES, fb, RECT_FRAME_BYTES);
+        __sync_synchronize();
+        scanout = scanout_open();
+        if (!scanout || scanout_start(scanout, RECT_PRESENT_BASE)) {
+            fprintf(stderr, "Could not start buffered FPGA presentation\n");
+            if (scanout) {
+                scanout_start(scanout, RECT_FB_BASE);
+                munmap((void *)scanout, RECT_REGISTER_BYTES);
+            }
+            restoreKeyboard();
+            munmap((void *)rect_regs, RECT_REGISTER_BYTES);
+            munmap(fb, fi.smem_len);
+            close(fd);
+            return 1;
+        }
     }
     graphics_metrics_open();
     signal(SIGINT, stopGame);
@@ -891,6 +917,10 @@ int main(int argc, char **argv)
     } while (retry && !stop);
 
     restoreKeyboard();
+    if (scanout) {
+        if (scanout_start(scanout, RECT_FB_BASE)) rect_failed = 1;
+        munmap((void *)scanout, RECT_REGISTER_BYTES);
+    }
     if (rect_regs) munmap((void *)rect_regs, RECT_REGISTER_BYTES);
     munmap(fb, fi.smem_len);
     close(fd);

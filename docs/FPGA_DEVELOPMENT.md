@@ -69,3 +69,20 @@ bootz 0x01000000 - 0x100
 ```
 
 The staged `start_scanout` tool programs bank 0 of the reference Video Frame Reader for that framebuffer and starts the legacy HDMI pipeline. The tool was derived from the local generated register wiring. Monitor output remains to be checked.
+
+## Linux rendering and HDMI validation
+
+- Board GCC compiled the game and benchmark in an isolated directory. The Linux 4×4 probe reported 16 accepted writes, 23 accelerator cycles and zero pixel or border mismatches.
+- The reference Video Frame Reader started at its lightweight bridge registers, reading a 1024×768, 32-bit frame from DDR. The user confirmed Space Survival's game-over screen on the HDMI monitor. A serial restart key initiated another round successfully.
+- Direct-to-scanout rendering exposed partially drawn frames and caused heavy flashing. The final FPGA backend draws into the original 0x3f000000 region and uses CPU memcpy to present completed frames to the second 3 MiB buffer at 0x3f300000. Both buffers fit within the 8294400-byte Linux framebuffer mapping. The FPGA performs the actual raster writes, including scaled pixels for the software line algorithm. The user confirmed the full-screen flashing was gone after this change. The scanout copy can still tear at a frame boundary. Normal game exit restores the original scanout address.
+- The matched rectangle benchmark verified 32/32 samples per mode. Each sample used 256 rectangles and 395893 physical writes. CPU mean was 1.202 ms and FPGA mean was 12.970 ms including command submission, completion polling and hardware-counter reads. The CPU was 10.79× faster. See the raw CSV files and matched summary.
+
+## Record the demonstration
+
+The board is already on the verified temporary FPGA boot. From the VM, open an interactive game session like this. After restaging, substitute the directory printed by `hardware/tools/stage_userspace.sh`.
+
+```bash
+ssh -t root@192.168.7.1 'cd /home/root/eneb454-render.qYj9hg && ENEB454_RENDERER=fpga ./holiday_fb space'
+```
+
+Substitute `halloween` or `christmas` for the other themes. Change `fpga` to `cpu` for the CPU demo. Record the HDMI monitor while using the SSH terminal for input. Press R at game over and X to exit. Between recordings, let one game exit before launching another. On a stock boot, use CPU mode. After repeating the approved temporary FPGA boot, reattach the USB gadget, stage the userspace tools, and run `./start_scanout` before launching a game. A subsequent normal reboot restores the original stock FPGA and boot sequence.

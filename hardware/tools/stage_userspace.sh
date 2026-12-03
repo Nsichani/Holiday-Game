@@ -10,7 +10,7 @@ if [[ ! $staging =~ ^/home/root/eneb454-render\.[a-zA-Z0-9]+$ ]]; then
     exit 1
 fi
 
-tar -C "$project" -cf - src/holiday_fb.c src/fpga_rect.h src/rect_benchmark.c \
+tar -C "$project" -cf - src/holiday_fb.c src/fpga_rect.h src/fpga_scanout.h src/rect_benchmark.c \
     hardware/tools/start_scanout.c |
     ssh -o BatchMode=yes "$board" "cd '$staging' &&
         tar -xf - &&

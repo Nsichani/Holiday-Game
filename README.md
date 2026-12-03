@@ -1,35 +1,20 @@
-# ENEB 454 — Zombie Game
+# ENEB 454 Survival Game
 
-Team project for ENEB 454 on the DE10-Nano board.
+The DE10-Nano game supports Halloween, Christmas, and Space themes. CPU mode runs on the stock board image. The FPGA demo uses a temporary bitstream that was verified on the physical board. It rasterizes rectangles in FPGA logic and presents completed frames through the HDMI framebuffer.
 
-## Current status
-The repository structure and documentation are set up. **The actual final game code, build files, and artwork have not yet been uploaded, so this is not yet a playable build.**
+## Run on the board
 
-## Folder structure
-```text
-ENEB454/
-├── README.md             Project overview
-├── .gitignore            Ignore generated files
-├── src/                  C source code
-├── include/              Custom headers (if needed)
-├── assets/               Final artwork and audio
-├── docs/                 Controls and hardware notes
-└── releases/             Release/submission notes
+```sh
+gcc -O2 -std=gnu99 src/holiday_fb.c -o holiday_fb -lrt
+./holiday_fb halloween
+./holiday_fb christmas
+./holiday_fb space
 ```
 
-## Adding the working game
-1. Copy the final, tested `.c` files from the project's `final` folder to `src/`.
-2. Copy any required headers to `include/` while preserving working include paths.
-3. Add the assets the code actually uses to `assets/`. Leave out unused sprite experiments.
-4. Add the verified Makefile and adjust file paths only as needed.
-5. Test compiling and running on the DE10-Nano before calling the repository complete.
-6. Document verified controls and hardware setup in `docs/CONTROLS.md`.
+Use WASD and QEZC to move and aim, F to fire, R to retry at game over, and X to exit.
 
-## Collaborating
-- Keep `main` for known-working code.
-- Use separate branches and pull requests for changes.
-- Include a short description and testing notes with each change.
-- Do not commit compiled files, temporary output, or private credentials.
+On the temporarily booted and initialized accelerator image, run `ENEB454_RENDERER=fpga ./holiday_fb space`. The same selector works for the other two themes. See the [board setup and recovery log](docs/FPGA_DEVELOPMENT.md) for staging, scanout initialization, and demo recording.
 
-## Next step
-Upload the final game's folder or ZIP to this conversation so the exact working files can be added without guessing.
+## Measured results
+
+The matched rectangle workload averaged **1.202 ms on the CPU** and **12.970 ms on the FPGA**, including FPGA command submission and completion polling. Both renderers passed framebuffer readback for every sample. [Matched benchmark](results/matched_rect_summary.md) · [Gameplay runs](results/gameplay_smoke_summary.md)
