@@ -97,7 +97,7 @@ def play_music(theme, stopped, lab_audio):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("renderer", choices=("cpu", "fpga"))
+    parser.add_argument("renderer", choices=("cpu", "fpga", "fpga-batch"))
     parser.add_argument("--host", default="root@192.168.7.1")
     parser.add_argument("--directory", default="/home/root/eneb454-themes")
     parser.add_argument("--mute", action="store_true")

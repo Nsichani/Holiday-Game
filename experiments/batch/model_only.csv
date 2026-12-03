@@ -1,0 +1,13 @@
+kind,commands,cycles_per_ddr_read,span_cycles,estimated_fabric_ms,excluded
+MODEL,1,8,4800,0.0963,host packing/upload/IRQ delivery and display scheduling
+MODEL,1,16,4800,0.0967,host packing/upload/IRQ delivery and display scheduling
+MODEL,1,32,4800,0.0973,host packing/upload/IRQ delivery and display scheduling
+MODEL,250,8,7788,0.2408,host packing/upload/IRQ delivery and display scheduling
+MODEL,250,16,7788,0.3208,host packing/upload/IRQ delivery and display scheduling
+MODEL,250,32,7788,0.4808,host packing/upload/IRQ delivery and display scheduling
+MODEL,500,8,10788,0.3858,host packing/upload/IRQ delivery and display scheduling
+MODEL,500,16,10788,0.5458,host packing/upload/IRQ delivery and display scheduling
+MODEL,500,32,10788,0.8658,host packing/upload/IRQ delivery and display scheduling
+MODEL,1000,8,16788,0.6758,host packing/upload/IRQ delivery and display scheduling
+MODEL,1000,16,16788,0.9958,host packing/upload/IRQ delivery and display scheduling
+MODEL,1000,32,16788,1.6358,host packing/upload/IRQ delivery and display scheduling

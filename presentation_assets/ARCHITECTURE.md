@@ -1,5 +1,7 @@
 # Architecture and code walkthrough
 
+[Optimized batch-renderer architecture and timing boundaries](OPTIMIZED_ARCHITECTURE.md)
+
 [Hardware architecture](figures/architecture.svg) · [Hardware/software data flow](figures/render_data_flow.svg) · [Accelerator state diagram](figures/accelerator_state.svg)
 
 ## Rendering and display

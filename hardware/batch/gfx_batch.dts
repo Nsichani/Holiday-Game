@@ -1,0 +1,18 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+    fragment@0 {
+        target-path = "/soc";
+        __overlay__ {
+            #address-cells = <1>;
+            #size-cells = <1>;
+            gfx-batch@ff232000 {
+                compatible = "eneb454,gfx-batch";
+                reg = <0xff232000 0x40>;
+                interrupt-parent = <&intc>;
+                interrupts = <0 43 4>;
+            };
+        };
+    };
+};

@@ -1,0 +1,20 @@
+Fitter Status : Successful - Thu Dec  3 15:21:46 2026
+Quartus Prime Version : 22.1std.0 Build 915 10/25/2022 SC Lite Edition
+Revision Name : DE10_NANO_SOC_FB
+Top-level Entity Name : DE10_NANO_SOC_FB
+Family : Cyclone V
+Device : 5CSEBA6U23I7
+Timing Models : Final
+Logic utilization (in ALMs) : 3,910 / 41,910 ( 9 % )
+Total registers : 6047
+Total pins : 172 / 314 ( 55 % )
+Total virtual pins : 0
+Total block memory bits : 1,290,590 / 5,662,720 ( 23 % )
+Total RAM Blocks : 176 / 553 ( 32 % )
+Total DSP Blocks : 0 / 112 ( 0 % )
+Total HSSI RX PCSs : 0
+Total HSSI PMA RX Deserializers : 0
+Total HSSI TX PCSs : 0
+Total HSSI PMA TX Serializers : 0
+Total PLLs : 1 / 6 ( 17 % )
+Total DLLs : 1 / 4 ( 25 % )
