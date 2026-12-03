@@ -12,7 +12,7 @@ parser.add_argument("--commands", type=int, nargs="+", default=[1, 250, 500, 100
 parser.add_argument("--extra-spans-per-command", type=int, default=12)
 args = parser.parse_args()
 
-writer = csv.writer(sys.stdout)
+writer = csv.writer(sys.stdout, lineterminator="\n")
 writer.writerow(("kind", "commands", "cycles_per_ddr_read", "span_cycles",
                  "estimated_fabric_ms", "excluded"))
 for count in args.commands:

@@ -6,11 +6,11 @@ The working release on `main` and its validation checkpoint remain the baseline.
 
 The measured 32-bit pixel master moved about 132 MB/s on full-screen fills, while the optimized CPU payload rate was about 1531 MB/s. Widening the DDR port or adding an interrupt alone would leave large parts of that gap. A 128-bit 50 MHz port delivering a full-width beat each cycle has an 800 MB/s ceiling before overhead. Native RGB332 avoids the need to write 32-bit, physically expanded pixels to shared DDR. Two logical banks also remove the 3 MiB presentation copy. The narrow reused DDR port reads only eight bytes per rectangle command. It uses one outstanding read at a time. The game coalesces horizontal and vertical lines without changing their pixel coverage.
 
-A 320×240 full-canvas fill needs 4,800 16-pixel span cycles, or 0.096 ms at nominal 50 MHz before command fetch, IRQ, and host overhead. `model_budget.py` estimates sensitivity to command-fetch latency and span counts. These are model outputs, separate from the historical measurements. Rendering-only and saturated display throughput may differ, because actual page flips occur at vertical blank. A 2× speedup has not yet been measured.
+A 320×240 full-canvas fill needs 4,800 16-pixel span cycles, or 0.096 ms at nominal 50 MHz before command fetch, IRQ, and host overhead. The [model-only CSV](model_only.csv) and `model_budget.py` estimate sensitivity to command-fetch latency and span counts. These are model outputs, separate from the historical measurements. Rendering-only and saturated display throughput may differ, because actual page flips occur at vertical blank. A 2× speedup has not yet been measured.
 
 ## Interfaces and safety
 
-- Use a checkout of the separate optimization branch with the legacy generated HDL from the verified Quartus project. Apply `python3 hardware/batch/integrate.py /path/to/copied/quartus-project`. Build using the matching Quartus version and `quartus_sh --flow compile DE10_NANO_SOC_FB`.
+- Use a checkout of the separate optimization branch with the legacy generated HDL from the verified Quartus project. Apply `python3 hardware/batch/integrate.py /path/to/copied/quartus-project`. Build using the matching Quartus version and `quartus_sh --flow compile DE10_NANO_SOC_FB`. Use `hardware/batch/package_candidate.sh QUARTUS_PROJECT NEW_OUTPUT_DIR` to generate the separate compressed image and checksum manifest, then review the archived timing evidence before deployment.
 - The candidate ID is `0x47584632` at `0xff232000`. Its ABI is separate from the original `0x47584631` image. The candidate retains legacy DDR HDMI scanout until the batch engine has produced a frame, allowing the CPU path on the same boot.
 - The engine can only read the command aperture 0x3f800000–0x3f80ffff, below the physical DDR limit and outside the 8,294,400-byte framebuffer allocation. Userspace checks the verified Linux reservation and maps as noncacheable reserved DDR through `/dev/mem` with O_SYNC. The CPU completes the upload and issues an ordering barrier before writing START. Keep the command list unchanged until the completion event.
 - Each command stores 9-bit X0, 8-bit Y0, 9-bit X1, 8-bit Y1 and 8-bit RGB332 in little-endian order across two words. Coordinates are inclusive, dimensions are verified before rasterization, and the engine rejects truncating command counts and out-of-bounds commands.
@@ -40,3 +40,18 @@ The ARM userspace game, scanout tool, and benchmark compiled with board GCC. The
 ## Temporary deployment plan
 
 Obtain explicit approval before loading the candidate and changing bridge state. Preserve the stock and previously verified accelerator files. Stage the newly built candidate under its own distinct filename, verify its length and CRC in UART, and use the existing [RAM-only boot sequence](../../docs/FPGA_DEVELOPMENT.md#temporary-hardware-test) with the candidate filename, verified length, and batch ID. Keep UART capture running. Reattach the USB network gadget after Linux boots. On the candidate with ID `0x47584632`, apply the overlay via `/sys/kernel/config/device-tree/overlays`, load the module, verify `/dev/gfx-batch`, and initialize legacy scanout using the branch's `start_scanout` for CPU testing. Use a separate userspace installation from the working demo. Check `/proc/interrupts` before and after the first benchmark. The first FPGA sample must produce a real IRQ and match all 76,800 logical pixels. An ordinary reboot recovers the stock image.
+
+## Candidate data flow
+
+```mermaid
+flowchart LR
+    Game["ARM game and clipping"] --> Upload["Reserved DDR command list"]
+    Game -->|start and count| Registers["Lightweight bridge registers"]
+    Registers --> Raster["FPGA ordered rectangle rasterizer"]
+    Upload -->|32-bit Avalon reads| Raster
+    Raster -->|16 masked RGB332 pixels per span| Back["On-chip draw bank"]
+    Back -->|swap at vertical blank| Front["On-chip display bank"]
+    Front --> Scale["3× hardware scaler and HDMI"]
+    Raster -->|level completion IRQ| Driver["Linux IRQ handler and acknowledgment"]
+    Driver -->|event wakes poll| Game
+```

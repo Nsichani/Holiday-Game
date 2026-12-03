@@ -18,7 +18,7 @@ for file in sys.argv[1:]:
                                    ("wall_ns", "cpu_ns", "cycles", "pixels", "irq_events",
                                     "prior_flip_wait_ns")}
 
-writer = csv.writer(sys.stdout)
+writer = csv.writer(sys.stdout, lineterminator="\n")
 writer.writerow(("target", "theme", "enemies", "backend", "samples", "median_ms",
                  "mean_ms", "p95_ms", "stdev_ms", "cpu_pct", "mean_fabric_cycles",
                  "mean_logical_writes", "interrupts", "mean_prior_flip_wait_ms",

@@ -83,6 +83,11 @@ module tb_gfx_batch;
         pixel(16,2,8'h87); pixel(319,239,8'hff);
         write_reg(1,4);
         if (irq) $fatal(1,"IRQ failed to clear");
+        // A queued frame must wait for the previous page flip.
+        command(0,0,0,0,0,8'hff);
+        write_reg(2,1); write_reg(1,1);
+        repeat (9) @(negedge clk);
+        if (requested != 8 || irq) $fatal(1,"render started before prior page flipped");
         // Skip blank scan intervals in this focused simulation.
         @(negedge vid_clk); dut.h=1342; dut.v=805;
         wait (active);
@@ -92,6 +97,14 @@ module tb_gfx_batch;
         @(negedge vid_clk);
         @(negedge vid_clk);
         if (!de || rgb !== 24'h000055) $fatal(1,"scanout mismatch %h",rgb);
+        repeat (2) begin
+            @(negedge vid_clk);
+            if (!de || rgb !== 24'h000055) $fatal(1,"horizontal pixel repeat failed");
+        end
+        wait (irq);
+        expect_reg(4,1);
+        pixel(0,0,8'hff);
+        write_reg(1,4);
         command(0,319,320,0,0,8'haa);
         write_reg(2,1); write_reg(1,1);
         wait (irq);
@@ -101,7 +114,7 @@ module tb_gfx_batch;
         write_reg(2,8193); write_reg(1,1);
         wait (irq);
         expect_reg(1,12);
-        if (requested != 10) $fatal(1,"oversized batch accessed DDR");
+        if (requested != 12) $fatal(1,"oversized batch accessed DDR");
         $display("PASS: DMA stalls, ordered 16-lane writes, bounds, page flip, scanout and IRQ/ACK");
         $finish;
     end
