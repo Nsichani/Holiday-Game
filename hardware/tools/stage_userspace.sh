@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+
+board=${1:-root@192.168.7.1}
+project=$(cd "$(dirname "$0")/../.." && pwd)
+
+staging=$(ssh -o BatchMode=yes "$board" 'mktemp -d /home/root/eneb454-render.XXXXXX')
+if [[ ! $staging =~ ^/home/root/eneb454-render\.[a-zA-Z0-9]+$ ]]; then
+    echo 'Unexpected remote staging directory' >&2
+    exit 1
+fi
+
+tar -C "$project/src" -cf - holiday_fb.c fpga_rect.h rect_benchmark.c |
+    ssh -o BatchMode=yes "$board" "cd '$staging' &&
+        tar -xf - &&
+        gcc -O2 -std=gnu99 holiday_fb.c -o holiday_fb -lrt &&
+        gcc -O2 -std=gnu99 rect_benchmark.c -o rect_benchmark -lrt"
+printf '%s\n' "$staging"
