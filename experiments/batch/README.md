@@ -55,3 +55,5 @@ flowchart LR
     Raster -->|level completion IRQ| Driver["Linux IRQ handler and acknowledgment"]
     Driver -->|event wakes poll| Game
 ```
+
+The offscreen `model_game_frames.c` harness exercises the production command packer on 192 deterministic scenes and decodes the packed stream in software. Every decoded frame matched the CPU logical pixels. [Scene model CSV](model_game_only.csv) records the exact command and span counts produced by those scenes, with modeled cycles for assumed DDR read latency. The host transfer, IRQ and display timings still need physical measurements.
